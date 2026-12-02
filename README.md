@@ -55,7 +55,8 @@ Depuis la page de la mission, rubrique **Rapports** :
 - **Aide au choix de l'opinion** : anomalies non corrigées comparées au seuil de signification, matrice de la NAA 705.
   L'export est refusé si l'opinion est sans réserve alors que des anomalies bloquantes ou supérieures au seuil restent
   ouvertes, si une question clé justifie une réserve (NAA 701 § 12), sans date ou sans identité du cabinet.
-- **Rapport spécial** sur les conventions réglementées (article 628 du code de commerce pour les SPA ; article à identifier pour les SARL et EURL) : conventions de l'exercice, conventions non autorisées, conventions antérieures poursuivies.
+- **Rapport spécial** sur les conventions réglementées (article 628 du code de commerce pour les SPA ; pour les SARL et EURL, le code
+  ne prévoit pas de régime de conventions réglementées : rapport établi seulement si les statuts le prévoient) : conventions de l'exercice, conventions non autorisées, conventions antérieures poursuivies.
 - Chaque section est rédigée automatiquement et **retouchable** à l'écran. Export **Word** (python-docx) et **PDF**
   (LibreOffice) ; le PDF est archivé au dossier sous RCb (rapport général) ou RCc (autres rapports), avec en-tête,
   pied de page, signature et cachet du cabinet.

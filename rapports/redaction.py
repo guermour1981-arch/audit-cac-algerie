@@ -58,9 +58,11 @@ DESTINATAIRE = {
 ARTICLE_CONVENTIONS = {
     "SPA": "l'article 628 du code de commerce",
     "EPE": "l'article 628 du code de commerce",
+    # SARL / EURL : le code de commerce (articles 564 à 590 bis 2) n'institue pas de régime de conventions
+    # réglementées. Le rapport spécial n'est établi que si les statuts prévoient une procédure.
+    "SARL": "les statuts de la société",
+    "EURL": "les statuts de la société",
 }
-# Article du code de commerce sur les conventions des SARL / EURL : non encore identifié
-# (l'article 583 traite de la présidence de l'assemblée, pas des conventions).
 
 # SARL / EURL : obligations de la gérance (article 584) et droit de communication des associés (article 585).
 SARL = ("SARL", "EURL")
@@ -164,6 +166,10 @@ def blocages(rapport, cabinet):
 def avertissements(rapport):
     m = rapport.mission
     res = []
+    if rapport.type == Rapport.Type.SPECIAL and m.entite.forme_juridique in SARL:
+        res.append("SARL / EURL : le code de commerce ne prévoit pas de régime de conventions réglementées. N'établissez ce "
+                   "rapport que si les statuts prévoient une procédure. Les opérations contraires à l'intérêt social relèvent "
+                   "de l'abus de biens sociaux (article 800-4° du code de commerce).")
     if rapport.type == Rapport.Type.GENERAL:
         if anomalies_non_corrigees(m)["seuil"] is None:
             res.append("Seuil de signification non fixé (NAA 320).")
@@ -435,7 +441,10 @@ def sections_special(rapport):
     m, e = rapport.mission, rapport.mission.entite
     article = ARTICLE_CONVENTIONS.get(e.forme_juridique, "les dispositions légales applicables")
     intro = (f"En notre qualité de commissaire aux comptes de {e.raison_sociale}, nous vous présentons notre rapport sur les "
-             f"conventions visées par {article}, pour l'exercice clos le {date_longue(m.exercice_fin)}.\n\nIl ne nous appartient pas "
+             f"conventions visées par {article}, pour l'exercice clos le {date_longue(m.exercice_fin)}."
+             + (" Le code de commerce ne prévoyant pas de régime de conventions réglementées pour cette forme de société, le présent "
+                "rapport est établi en application des clauses statutaires." if e.forme_juridique in SARL else "")
+             + "\n\nIl ne nous appartient pas "
              "de rechercher l'existence éventuelle de telles conventions, mais de vous communiquer, sur la base des informations qui "
              "nous ont été données, les caractéristiques et les modalités essentielles de celles dont nous avons été avisés ou que "
              "nous aurions découvertes à l'occasion de notre mission, sans avoir à nous prononcer sur leur utilité et leur "

@@ -235,4 +235,7 @@ class RapportsTests(TestCase):
         self.assertIn("aux associés en application de l'article 585 du code de commerce", texte)
         self.assertIn("arrêtés par le gérant", texte)
         self.client.post(self.url("special"), {"destinataire": "Aux associés", "lieu": "Alger", "date_rapport": "2026-04-20"})
-        self.assertNotIn("583", self.texte(self.rapport(Rapport.Type.SPECIAL)))
+        special = self.rapport(Rapport.Type.SPECIAL)
+        self.assertNotIn("583", self.texte(special))
+        self.assertIn("conventions visées par les statuts de la société", self.texte(special))
+        self.assertTrue(any("800-4" in a for a in redaction.avertissements(special)))
