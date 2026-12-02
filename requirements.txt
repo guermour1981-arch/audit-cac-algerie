@@ -3,7 +3,7 @@ openpyxl==3.1.5
 pandas==3.0.5
 xlrd==2.0.2
 pdfplumber==0.11.10
-pillow==13.0.0.post1
+pillow==13.0.0
 pytesseract==0.3.13
 psycopg[binary]==3.2.13
 gunicorn==23.0.0
