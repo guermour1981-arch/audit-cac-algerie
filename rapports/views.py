@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 from dossiers.models import Cabinet, Mission, PieceDossier
 
 from . import export, redaction
+from .langues import LANGUES, NOMS
 from .forms import ConventionForm, ParagrapheForm, ParametresGeneralForm, ParametresSpecialForm, QuestionCleForm
 from .models import ConventionReglementee, ParagrapheComplementaire, QuestionCle, Rapport
 
@@ -28,28 +29,38 @@ def _rapport(mission_pk, type_):
     return rapport
 
 
-def _url(rapport):
+def _url(rapport, code="fr"):
     from django.urls import reverse
 
-    return reverse("rapports:rapport", args=[rapport.mission_id, rapport.type])
+    url = reverse("rapports:rapport", args=[rapport.mission_id, rapport.type])
+    return url if code == "fr" else f"{url}?langue={code}"
+
+
+def _langue(request):
+    code = request.GET.get("langue") or request.POST.get("langue") or "fr"
+    return code if code in LANGUES else "fr"
 
 
 @login_required
 def rapport(request, mission_pk, type_):
     r = _rapport(mission_pk, type_)
+    code = _langue(request)
     Form = ParametresGeneralForm if r.type == Rapport.Type.GENERAL else ParametresSpecialForm
     form = Form(request.POST or None, instance=r)
     if request.method == "POST":
         if form.is_valid():
             form.save()
             messages.success(request, "Paramètres du rapport enregistrés.")
-            return redirect(_url(r))
+            return redirect(_url(r, code))
     cabinet = Cabinet.objects.first()
+    L = LANGUES[code]
     contexte = {
         "rapport": r, "mission": r.mission, "form": form, "cabinet": cabinet,
-        "sections": redaction.sections(r),
+        "sections": redaction.sections(r, code),
+        "destinataire": redaction.destinataire(r, L),
+        "langue": code, "langues": NOMS.items(), "rtl": L.RTL,
         "blocages": redaction.blocages(r, cabinet),
-        "avertissements": redaction.avertissements(r),
+        "avertissements": redaction.avertissements(r, code),
         "pdf_disponible": bool(export.soffice()),
     }
     if r.type == Rapport.Type.GENERAL:
@@ -73,28 +84,34 @@ def rapport(request, mission_pk, type_):
 @require_POST
 def textes(request, mission_pk, type_):
     r = _rapport(mission_pk, type_)
+    code = _langue(request)
+    tous = {k: dict(v) for k, v in (r.textes or {}).items() if isinstance(v, dict)}
+    retouches = tous.get(code, {})
     if "retablir" in request.POST:
-        code = request.POST["retablir"]
-        r.textes = {k: v for k, v in r.textes.items() if k != code} if code else {}
-        r.save()
-        messages.success(request, "Texte proposé rétabli." if code else "Tous les textes proposés sont rétablis.")
-        return redirect(_url(r))
-    modifies = dict(r.textes)
-    for s in redaction.sections(r):
-        if not s.modifiable:
-            continue
-        valeur = request.POST.get(f"texte_{s.code}")
-        if valeur is None:
-            continue
-        valeur = valeur.replace("\r\n", "\n").strip()
-        if valeur and valeur != s.propose.strip():
-            modifies[s.code] = valeur
-        else:
-            modifies.pop(s.code, None)
-    r.textes = modifies
+        section = request.POST["retablir"]
+        retouches = {k: v for k, v in retouches.items() if k != section} if section else {}
+        message = "Texte proposé rétabli." if section else "Tous les textes proposés sont rétablis pour cette langue."
+    else:
+        champs = [s for s in redaction.sections(r, code) if s.modifiable]
+        if code != "fr":
+            L = LANGUES[code]
+            champs.append(redaction.Section("destinataire", "", redaction.destinataire_par_defaut(r.mission.entite, L)))
+        for s in champs:
+            valeur = request.POST.get(f"texte_{s.code}")
+            if valeur is None:
+                continue
+            valeur = valeur.replace("\r\n", "\n").strip()
+            propose = getattr(s, "propose", s.texte).strip()
+            if valeur and valeur != propose:
+                retouches[s.code] = valeur
+            else:
+                retouches.pop(s.code, None)
+        message = "Textes enregistrés."
+    tous[code] = retouches
+    r.textes = {k: v for k, v in tous.items() if v}
     r.save()
-    messages.success(request, "Textes enregistrés.")
-    return redirect(f"{_url(r)}#textes")
+    messages.success(request, message)
+    return redirect(f"{_url(r, code)}#textes")
 
 
 @login_required
@@ -163,6 +180,7 @@ def supprimer(request, mission_pk, quoi, pk):
 @login_required
 def exporter(request, mission_pk, type_, format_):
     r = _rapport(mission_pk, type_)
+    code = _langue(request)
     if format_ not in ("docx", "pdf"):
         raise Http404
     cabinet = Cabinet.objects.first()
@@ -170,9 +188,9 @@ def exporter(request, mission_pk, type_, format_):
     if bloque:
         for b in bloque:
             messages.error(request, b)
-        return redirect(_url(r))
-    contenu = export.docx(r, cabinet)
-    nom = f"{slugify(r.mission.entite.raison_sociale)}-{r.mission.annee}-rapport-{type_}"
+        return redirect(_url(r, code))
+    contenu = export.docx(r, cabinet, code)
+    nom = f"{slugify(r.mission.entite.raison_sociale)}-{r.mission.annee}-rapport-{type_}-{code}"
     if format_ == "docx":
         reponse = HttpResponse(contenu, content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
         reponse["Content-Disposition"] = f'attachment; filename="{nom}.docx"'
@@ -181,11 +199,11 @@ def exporter(request, mission_pk, type_, format_):
         contenu_pdf = export.pdf(contenu)
     except export.ConversionImpossible as exc:
         messages.error(request, str(exc))
-        return redirect(_url(r))
+        return redirect(_url(r, code))
     # Archivage de la version définitive au dossier (RCb rapport général, RCc autres rapports).
     piece = PieceDossier(
         entite=r.mission.entite, mission=r.mission, dossier="PG", reference=REFERENCE_DOSSIER[type_],
-        titre=f"{r.get_type_display()} – exercice {r.mission.annee} (PDF)", date_mise_a_jour=r.date_rapport,
+        titre=f"{r.get_type_display()} – exercice {r.mission.annee} ({NOMS[code]}, PDF)", date_mise_a_jour=r.date_rapport,
         ajoute_par=request.user,
     )
     piece.fichier.save(f"{nom}.pdf", ContentFile(contenu_pdf), save=True)

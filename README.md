@@ -10,7 +10,7 @@ Utilisatrice unique. Interface en français ; l'arabe (RTL) et l'anglais sont pr
 | 1 | Cahier des charges | fait |
 | 2 | Socle et import : cabinet, entités, missions, dossier permanent et annuel (structure CNC), import balance / grand livre Excel ou CSV, lecture de la liasse fiscale PDF, premiers contrôles automatiques | **fait** |
 | 3 | Moteur d'audit : seuil de signification, revue analytique, ratios, feuilles de travail | **fait** |
-| 4 | Rapports général et spécial en français, Word et PDF | **fait** (arabe et anglais à venir) |
+| 4 | Rapports général et spécial en français, arabe et anglais, Word et PDF | **fait** |
 
 ## Ce que fait la version actuelle
 
@@ -57,7 +57,11 @@ Depuis la page de la mission, rubrique **Rapports** :
   ouvertes, si une question clé justifie une réserve (NAA 701 § 12), sans date ou sans identité du cabinet.
 - **Rapport spécial** sur les conventions réglementées (article 628 du code de commerce pour les SPA ; pour les SARL et EURL, le code
   ne prévoit pas de régime de conventions réglementées : rapport établi seulement si les statuts le prévoient) : conventions de l'exercice, conventions non autorisées, conventions antérieures poursuivies.
-- Chaque section est rédigée automatiquement et **retouchable** à l'écran. Export **Word** (python-docx) et **PDF**
+- **Trois langues** : français, arabe (mise en page de droite à gauche, police Noto Naskh Arabic, terminologie de la loi 07-11
+  et libellés arabes de la NAA 705) et anglais. Montants en lettres dans chaque langue. Les formulations sont dans
+  `rapports/langues/` ; les versions arabe et anglaise sont des traductions de travail à valider. Les éléments saisis
+  (description du problème, questions clés, conventions) sont repris tels quels et se traduisent dans les sections.
+- Chaque section est rédigée automatiquement et **retouchable** à l'écran, langue par langue. Export **Word** (python-docx) et **PDF**
   (LibreOffice) ; le PDF est archivé au dossier sous RCb (rapport général) ou RCc (autres rapports), avec en-tête,
   pied de page, signature et cachet du cabinet.
 
@@ -113,6 +117,6 @@ Les tests utilisent des fichiers d'exemple fictifs générés à la volée (`com
 
 ## Limites connues
 
-- Les traductions arabe et anglaise de l'interface ne sont pas encore compilées, et les rapports ne sont rédigés qu'en français.
+- Les traductions arabe et anglaise de l'interface (écrans) ne sont pas encore compilées ; les rapports, eux, existent dans les trois langues.
 - Pas encore de double authentification.
 - Les références au Code de commerce marquées « à confirmer » doivent être vérifiées sur le texte en vigueur.

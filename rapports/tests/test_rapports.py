@@ -17,7 +17,7 @@ from comptabilite.tests import exemples
 from controles.models import Anomalie
 from dossiers.models import Cabinet, Entite, Mission, PieceDossier
 from rapports import export, redaction
-from rapports.lettres import montant_en_lettres
+from rapports.lettres import montant_en_lettres, montant_en_lettres_langue
 from rapports.models import ConventionReglementee, ParagrapheComplementaire, QuestionCle, Rapport
 
 D = Decimal
@@ -44,6 +44,19 @@ class LettresTests(SimpleTestCase):
         for montant, attendu in cas.items():
             with self.subTest(montant=montant):
                 self.assertEqual(montant_en_lettres(montant), attendu)
+
+
+class LettresAutresLanguesTests(SimpleTestCase):
+    def test_anglais(self):
+        self.assertEqual(montant_en_lettres_langue(D("1900000"), "en"), "one million nine hundred thousand Algerian dinars")
+        self.assertEqual(montant_en_lettres_langue(D("150000.50"), "en"),
+                         "one hundred and fifty thousand Algerian dinars and fifty centimes")
+
+    def test_arabe(self):
+        self.assertEqual(montant_en_lettres_langue(D("1900000"), "ar"), "مليون وتسعمائة ألف دينار جزائري")
+        self.assertEqual(montant_en_lettres_langue(D("1200000"), "ar"), "مليون ومائتا ألف دينار جزائري")
+        self.assertEqual(montant_en_lettres_langue(D("3000"), "ar"), "ثلاثة آلاف دينار جزائري")
+        self.assertEqual(montant_en_lettres_langue(D("21"), "ar"), "واحد وعشرون دينار جزائري")
 
 
 class PropositionOpinionTests(SimpleTestCase):
@@ -164,7 +177,7 @@ class RapportsTests(TestCase):
         r = self.rapport()
         self.client.post(reverse("rapports:textes", args=[self.mission.pk, "general"]), {"texte_irregularites": "Texte retouché."})
         r.refresh_from_db()
-        self.assertEqual(r.textes, {"irregularites": "Texte retouché."})
+        self.assertEqual(r.textes, {"fr": {"irregularites": "Texte retouché."}})
         self.assertIn("Texte retouché.", self.texte(r))
         self.client.post(reverse("rapports:textes", args=[self.mission.pk, "general"]), {"retablir": "irregularites"})
         r.refresh_from_db()
@@ -239,3 +252,47 @@ class RapportsTests(TestCase):
         self.assertNotIn("583", self.texte(special))
         self.assertIn("conventions visées par les statuts de la société", self.texte(special))
         self.assertTrue(any("800-4" in a for a in redaction.avertissements(special)))
+
+    def texte_langue(self, r, code):
+        return "\n".join(f"{s.titre}\n{s.texte}" for s in redaction.sections(r, code))
+
+    def test_rapport_en_arabe_et_en_anglais(self):
+        self.parametres(opinion="avec_reserve", nature_modification="anomalies", fondement_modification="Stocks surévalués.")
+        r = self.rapport()
+        ar = self.texte_langue(r, "ar")
+        self.assertIn("الرأي مع التحفظ", ar)
+        self.assertIn("مليون وتسعمائة ألف دينار جزائري", ar)
+        self.assertIn("مصادقة بتحفظ", ar)
+        self.assertIn("الجزء الثاني", ar)
+        en = self.texte_langue(r, "en")
+        self.assertIn("Qualified opinion", en)
+        self.assertIn("except for the effects of the matter", en)
+        self.assertIn("DZD 1,900,000.00 (one million nine hundred thousand Algerian dinars)", en)
+        self.assertIn("a qualified certification", en)
+        page = self.client.get(self.url() + "?langue=ar")
+        self.assertContains(page, 'dir="rtl"')
+        self.assertContains(page, "إلى الجمعية العامة للمساهمين في SPA Exemple")
+
+    def test_retouches_par_langue(self):
+        self.parametres()
+        r = self.rapport()
+        self.client.post(reverse("rapports:textes", args=[self.mission.pk, "general"]),
+                         {"langue": "ar", "texte_irregularites": "نص معدل.", "texte_destinataire": "إلى السادة المساهمين"})
+        r.refresh_from_db()
+        self.assertEqual(r.textes, {"ar": {"irregularites": "نص معدل.", "destinataire": "إلى السادة المساهمين"}})
+        self.assertNotIn("نص معدل.", self.texte(r))
+        self.assertEqual(redaction.destinataire(r, __import__("rapports.langues", fromlist=["ar"]).ar), "إلى السادة المساهمين")
+
+    def test_export_word_arabe_rtl(self):
+        self.parametres()
+        reponse = self.client.get(reverse("rapports:exporter", args=[self.mission.pk, "general", "docx"]) + "?langue=ar")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertIn("-ar.docx", reponse["Content-Disposition"])
+        from docx import Document
+        from docx.oxml.ns import qn
+
+        doc = Document(BytesIO(reponse.content))
+        self.assertIn("التقرير العام لمحافظ الحسابات", doc.paragraphs[0].text)
+        self.assertIsNotNone(doc.paragraphs[2]._p.pPr.find(qn("w:bidi")))
+        reponse = self.client.get(reverse("rapports:exporter", args=[self.mission.pk, "special", "docx"]) + "?langue=en")
+        self.assertEqual(reponse.status_code, 302)  # rapport spécial sans date : export refusé

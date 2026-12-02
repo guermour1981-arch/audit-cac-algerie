@@ -1,4 +1,5 @@
 """Export des rapports en Word (.docx, python-docx) et en PDF (conversion par LibreOffice)."""
+import re
 import shutil
 import subprocess
 import tempfile
@@ -11,7 +12,8 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
 
-from .redaction import date_longue, sections, titre_rapport
+from .langues import langue as get_langue
+from .redaction import destinataire, sections, titre_rapport
 
 
 TITRES_EN_GRAS = {"observations", "questions_cles", "autres_points"}
@@ -44,7 +46,39 @@ def _image(run, champ, largeur):
     return False
 
 
-def docx(rapport, cabinet):
+POLICE_ARABE = "Noto Naskh Arabic"  # installée dans l'image Docker (fonts-noto-core) ; Word la remplace si absente
+
+
+def _rtl_paragraphe(par):
+    """Paragraphe de droite à gauche : sens du paragraphe et des segments, police arabe."""
+    ppr = par._p.get_or_add_pPr()
+    if ppr.find(qn("w:bidi")) is None:
+        ppr.insert(0, OxmlElement("w:bidi"))
+    for run in par.runs:
+        _rtl_run(run)
+
+
+CHIFFRES_ESPACES = re.compile(r"(?<=\d) (?=\d{3}(?!\d))")
+MONTANT_SAISI = re.compile(r"(?<![\d\u2066])(\d{1,3}(?:[ \u00a0]\d{3})+(?:,\d+)?)(?![\d\u2069])")
+
+
+def _rtl_run(run):
+    # Montants saisis avec des espaces (« 250 000 ») : espaces insécables, sinon les groupes s'inversent en arabe.
+    if run.text and MONTANT_SAISI.search(run.text):
+        run.text = MONTANT_SAISI.sub(lambda m: "\u2066" + m.group(1).replace(" ", "\u202f").replace("\u00a0", "\u202f") + "\u2069", run.text)
+    rpr = run._r.get_or_add_rPr()
+    fonts = rpr.find(qn("w:rFonts"))
+    if fonts is None:
+        fonts = OxmlElement("w:rFonts")
+        rpr.insert(0, fonts)
+    fonts.set(qn("w:cs"), POLICE_ARABE)
+    if rpr.find(qn("w:rtl")) is None:
+        rpr.append(OxmlElement("w:rtl"))
+
+
+def docx(rapport, cabinet, code="fr"):
+    L = get_langue(code)
+    T = L.T
     m, e = rapport.mission, rapport.mission.entite
     doc = Document()
     for s in doc.sections:
@@ -52,87 +86,114 @@ def docx(rapport, cabinet):
         s.left_margin = s.right_margin = Cm(2.3)
     style = doc.styles["Normal"]
     style.font.name = "Times New Roman"
-    style.font.size = Pt(11.5)
+    style.font.size = Pt(13 if L.RTL else 11.5)
     style.paragraph_format.space_after = Pt(6)
+    if L.RTL:
+        rpr = style.element.get_or_add_rPr()
+        fonts = rpr.find(qn("w:rFonts"))
+        if fonts is None:
+            fonts = OxmlElement("w:rFonts")
+            rpr.insert(0, fonts)
+        fonts.set(qn("w:cs"), POLICE_ARABE)
+        taille = OxmlElement("w:szCs")
+        taille.set(qn("w:val"), "26")
+        rpr.append(taille)
+        lang = OxmlElement("w:lang")
+        lang.set(qn("w:bidi"), "ar-DZ")
+        rpr.append(lang)
+
+    # Début et fin de ligne : en arabe, « droite » devient le début du paragraphe.
+    DEBUT = WD_ALIGN_PARAGRAPH.RIGHT if L.RTL else WD_ALIGN_PARAGRAPH.LEFT
+    FIN = WD_ALIGN_PARAGRAPH.LEFT if L.RTL else WD_ALIGN_PARAGRAPH.RIGHT
+    paragraphes = []
+
+    def ajouter(texte="", aligne=None, gras=False, italique=False):
+        par = doc.add_paragraph()
+        if texte:
+            run = par.add_run(texte)
+            run.bold, run.italic = gras, italique
+        if aligne is not None:
+            par.alignment = aligne
+        paragraphes.append(par)
+        return par
+
+    def titre(texte, niveau):
+        h = doc.add_heading(texte, level=niveau)
+        if niveau == 0:
+            h.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        elif L.RTL:
+            h.alignment = DEBUT
+        paragraphes.append(h)
+        return h
 
     section = doc.sections[0]
     entete = section.header.paragraphs[0]
-    entete.text = f"{cabinet.nom} – Commissaire aux comptes" + (f" – Agrément n° {cabinet.numero_agrement}" if cabinet.numero_agrement else "")
+    entete.text = T["entete"].format(nom=cabinet.nom) + (
+        " – " + T["agrement"].format(numero=cabinet.numero_agrement) if cabinet.numero_agrement else "")
     entete.alignment = WD_ALIGN_PARAGRAPH.CENTER
     pied = section.footer.paragraphs[0]
-    pied.text = " – ".join(x for x in [cabinet.adresse.replace("\n", ", "), cabinet.telephone, cabinet.email] if x) + "    Page "
+    pied.text = " – ".join(x for x in [cabinet.adresse.replace("\n", ", "), cabinet.telephone, cabinet.email] if x) + f"    {T['page']} "
     pied.alignment = WD_ALIGN_PARAGRAPH.CENTER
     _numero_de_page(pied)
+    paragraphes += [entete, pied]
 
-    titre, sous_titre = titre_rapport(rapport)
-    t = doc.add_heading(titre, level=0)
-    t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p = doc.add_paragraph(sous_titre)
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.runs[0].italic = True
+    titre_principal, sous_titre = titre_rapport(rapport, L)
+    titre(titre_principal, 0)
+    ajouter(sous_titre, WD_ALIGN_PARAGRAPH.CENTER, italique=True)
 
-    ident = doc.add_paragraph()
+    ident = ajouter(aligne=DEBUT if L.RTL else None)
     ident.add_run(e.raison_sociale).bold = True
-    details = [e.get_forme_juridique_display()]
+    details = [L.FORMES.get(e.forme_juridique, "")]
     if e.capital_social:
-        from .redaction import fmt
-
-        details.append(f"au capital de {fmt(e.capital_social)} DA")
+        details.append(T["capital"].format(montant=L.fmt(e.capital_social)))
     if e.adresse:
         details.append(e.adresse.replace("\n", ", "))
     if e.registre_commerce:
-        details.append(f"RC {e.registre_commerce}")
+        details.append(T["rc"].format(numero=e.registre_commerce))
     if e.nif:
-        details.append(f"NIF {e.nif}")
-    ident.add_run("\n" + " – ".join(details))
+        details.append(T["nif"].format(numero=e.nif))
+    ident.add_run("\n" + " – ".join(d for d in details if d))
 
-    dest = rapport.destinataire or ""
+    dest = destinataire(rapport, L)
     if dest:
-        doc.add_paragraph(dest).runs[0].bold = True
-    for s in sections(rapport):
+        ajouter(dest, DEBUT if L.RTL else None, gras=True)
+    for s in sections(rapport, code):
         if s.niveau == 1:
-            doc.add_heading(s.titre, level=1)
+            titre(s.titre, 1)
             continue
-        doc.add_heading(s.titre, level=2)
+        titre(s.titre, 2)
         for bloc in s.texte.split("\n\n"):
             lignes = [x for x in bloc.split("\n") if x.strip()]
             for i, ligne in enumerate(lignes):
                 # Une ligne par paragraphe : évite l'étirement des lignes justifiées avant un saut de ligne.
-                par = doc.add_paragraph()
-                par.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                par = ajouter(ligne, WD_ALIGN_PARAGRAPH.JUSTIFY, gras=i == 0 and len(lignes) > 1 and s.code in TITRES_EN_GRAS)
                 if i < len(lignes) - 1:
                     par.paragraph_format.space_after = Pt(1)
-                run = par.add_run(ligne)
-                if i == 0 and len(lignes) > 1 and s.code in TITRES_EN_GRAS:
-                    run.bold = True
 
-    doc.add_paragraph()
-    lieu = rapport.lieu or ""
-    date = date_longue(rapport.date_rapport) if rapport.date_rapport else "[date]"
-    fin = doc.add_paragraph(f"Fait à {lieu}, le {date}" if lieu else f"Le {date}")
-    fin.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    sig = doc.add_paragraph()
-    sig.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    sig.add_run("Le commissaire aux comptes\n").bold = True
+    ajouter()
+    date = L.date_longue(rapport.date_rapport) if rapport.date_rapport else "[date]"
+    ajouter(T["fait_a"].format(lieu=rapport.lieu, date=date) if rapport.lieu else T["le"].format(date=date), FIN)
+    sig = ajouter(aligne=FIN)
+    sig.add_run(T["signataire"] + "\n").bold = True
     sig.add_run(cabinet.nom)
     if cabinet.numero_agrement:
-        sig.add_run(f"\nAgrément n° {cabinet.numero_agrement}")
+        sig.add_run("\n" + T["agrement"].format(numero=cabinet.numero_agrement))
     if cabinet.numero_inscription:
-        sig.add_run(f"\nInscription au tableau de la Chambre nationale n° {cabinet.numero_inscription}")
+        sig.add_run("\n" + T["inscription"].format(numero=cabinet.numero_inscription))
     if cabinet.adresse:
         sig.add_run("\n" + cabinet.adresse.replace("\n", ", "))
-    images = doc.add_paragraph()
-    images.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    images = ajouter(aligne=FIN)
     run = images.add_run()
     _image(run, cabinet.signature, Cm(4))
     run.add_text("  ")
     _image(run, cabinet.cachet, Cm(3.5))
 
     if rapport.type == "general":
-        doc.add_heading("Annexe", level=1)
-        doc.add_paragraph(f"États financiers de l'exercice clos le {date_longue(m.exercice_fin)} (bilan, compte de résultat, "
-                          "tableau des flux de trésorerie, tableau de variation des capitaux propres et annexe), paraphés par le "
-                          "commissaire aux comptes.")
+        titre(T["annexe"], 1)
+        ajouter(T["annexe_texte"].format(fin=L.date_longue(m.exercice_fin)), WD_ALIGN_PARAGRAPH.JUSTIFY)
+    if L.RTL:
+        for par in paragraphes:
+            _rtl_paragraphe(par)
     tampon = BytesIO()
     doc.save(tampon)
     return tampon.getvalue()
