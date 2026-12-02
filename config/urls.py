@@ -11,6 +11,7 @@ urlpatterns = [
     path("i18n/", include("django.conf.urls.i18n")),
     path("comptabilite/", include("comptabilite.urls")),
     path("controles/", include("controles.urls")),
+    path("audit/", include("audit.urls")),
     path("", include("dossiers.urls")),
 ]
 

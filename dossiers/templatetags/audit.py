@@ -23,3 +23,22 @@ def da(valeur):
 @register.filter
 def cellule(valeur):
     return "" if valeur is None else valeur
+
+
+@register.filter
+def solde(valeur):
+    """Solde signé affiché en valeur absolue suivi de D (débiteur) ou C (créditeur)."""
+    if valeur in (None, ""):
+        return "—"
+    valeur = Decimal(valeur)
+    if valeur == 0:
+        return "0,00"
+    return f"{da(abs(valeur))} {'D' if valeur > 0 else 'C'}"
+
+
+@register.filter
+def pct(valeur, decimales=1):
+    """Pourcentage ou ratio à la française : 12,5."""
+    if valeur in (None, ""):
+        return "—"
+    return f"{Decimal(valeur):.{int(decimales)}f}".replace(".", ",")

@@ -48,6 +48,27 @@
 </tr>{% endfor %}
 </table></div>
 
+<h2 id="audit">Seuil et revue analytique</h2>
+<div class="barre">
+  <a class="bouton{% if seuil %} secondaire{% endif %}" href="{% url 'audit:seuil' mission.pk %}">{% if seuil %}Seuil de signification{% else %}Fixer le seuil de signification{% endif %}</a>
+  <a class="bouton secondaire" href="{% url 'audit:revue' mission.pk %}">Revue analytique et ratios</a>
+</div>
+{% if seuil %}<div class="grille">
+  <div class="carte"><div class="chiffre">{{ seuil.seuil_signification|da }}</div><div class="etiquette">Seuil de signification (DA) · {{ seuil.get_base_display|lower }}</div></div>
+  <div class="carte"><div class="chiffre">{{ seuil.seuil_execution|da }}</div><div class="etiquette">Seuil d'exécution (DA)</div></div>
+  <div class="carte"><div class="chiffre">{{ seuil.seuil_insignifiant|da }}</div><div class="etiquette">Anomalies insignifiantes (DA)</div></div>
+</div>{% endif %}
+
+<h2 id="feuilles">Feuilles de travail du dossier annuel</h2>
+<div class="tableau"><table>
+<tr><th>Réf.</th><th>Section</th><th>Statut</th><th class="num">Anomalies ouvertes</th></tr>
+{% for f in feuilles %}<tr>
+<td><a href="{% url 'audit:feuille' mission.pk f.ref %}">{{ f.ref }}</a></td><td>{{ f.titre }}</td>
+<td><span class="badge {% if f.code_statut == 'terminee' %}conforme{% elif f.code_statut == 'en_cours' %}alerte{% endif %}">{{ f.statut }}</span></td>
+<td class="num">{% if f.ouvertes %}<span class="badge importante">{{ f.ouvertes }}</span>{% else %}—{% endif %}</td>
+</tr>{% endfor %}
+</table></div>
+
 <h2 id="anomalies">Anomalies</h2>
 <div class="barre">
   <form method="post" action="{% url 'controles:relancer' mission.pk %}">{% csrf_token %}<button class="secondaire">Relancer les contrôles</button></form>

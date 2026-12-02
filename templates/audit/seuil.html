@@ -1,0 +1,74 @@
+{% extends "base.html" %}{% load audit %}
+{% block titre %}Seuil de signification – {{ mission.entite }}{% endblock %}
+{% block contenu %}
+<p class="estompe"><a href="{{ mission.get_absolute_url }}">{{ mission }}</a></p>
+<h1>Seuil de signification</h1>
+<p class="sous">NAA 320 · dossier CNC C11. La norme impose de fixer et de justifier le seuil, sans imposer de pourcentage : les fourchettes ci-dessous sont celles de la pratique professionnelle.</p>
+
+{% if sans_balance %}<ul class="messages"><li class="warning">Aucune balance importée : les bases ne peuvent pas être calculées. Importez la balance ou saisissez la base à la main.</li></ul>{% endif %}
+
+{% if seuil %}
+<div class="grille">
+  <div class="carte"><div class="chiffre">{{ seuil.seuil_signification|da }}</div><div class="etiquette">Seuil de signification (DA)</div></div>
+  <div class="carte"><div class="chiffre">{{ seuil.seuil_execution|da }}</div><div class="etiquette">Seuil d'exécution, {{ seuil.taux_execution|pct:0 }} % (DA)</div></div>
+  <div class="carte"><div class="chiffre">{{ seuil.seuil_insignifiant|da }}</div><div class="etiquette">Anomalies insignifiantes, {{ seuil.taux_insignifiant|pct:0 }} % (DA)</div></div>
+</div>
+<p class="estompe">Fixé le {{ seuil.modifie_le|date:"d/m/Y H:i" }}{% if seuil.fixe_par %} par {{ seuil.fixe_par }}{% endif %} · base : {{ seuil.get_base_display }} {{ seuil.montant_base|da }} DA × {{ seuil.taux|pct:2 }} %{% if seuil.base_modifiee %} · <span class="badge alerte">base corrigée à la main (calculée : {{ seuil.base_calculee|da }})</span>{% endif %}</p>
+{% endif %}
+
+<h2>Bases possibles, calculées depuis la balance</h2>
+<div class="tableau"><table>
+<tr><th>Base</th><th class="num">Montant (DA)</th><th class="num">Fourchette usuelle</th><th class="num">Seuil au taux proposé</th><th>Observation</th></tr>
+{% for b in bases %}<tr>
+<td>{{ b.libelle }}</td><td class="num">{{ b.montant|da }}</td>
+<td class="num">{{ b.bas|pct }} à {{ b.haut|pct }} %</td>
+<td class="num">{% if b.montant %}{{ b.propose|pct }} % → <span class="seuil-propose" data-montant="{{ b.montant }}" data-taux="{{ b.propose }}"></span>{% else %}—{% endif %}</td>
+<td class="estompe">{{ b.note }}</td>
+</tr>{% endfor %}
+</table></div>
+
+{% for a in alertes %}<ul class="messages"><li class="warning">{{ a }}</li></ul>{% endfor %}
+
+<h2>{% if seuil %}Modifier le seuil{% else %}Fixer le seuil{% endif %}</h2>
+<div class="carte">
+<form method="post">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for champ in form %}
+  <div class="champ">
+    <label for="{{ champ.id_for_label }}">{{ champ.label }}</label>{{ champ }}
+    {% if champ.name == "taux_execution" %}<div class="estompe">Usuellement {{ taux_execution.0|pct:0 }} à {{ taux_execution.1|pct:0 }} % : plus bas si le risque d'anomalies est élevé (première mission, contrôle interne faible, anomalies passées).</div>{% endif %}
+    {% if champ.name == "taux_insignifiant" %}<div class="estompe">Usuellement {{ taux_insignifiant.0|pct:0 }} à {{ taux_insignifiant.1|pct:0 }} % : en dessous, une anomalie n'est pas cumulée.</div>{% endif %}
+    {% if champ.name == "seuil_variation_pct" %}<div class="estompe">Une variation est signalée si elle dépasse le seuil d'exécution en montant et ce pourcentage (ou si le compte est nouveau ou soldé).</div>{% endif %}
+    {% if champ.help_text %}<div class="estompe">{{ champ.help_text }}</div>{% endif %}
+    {% for e in champ.errors %}<div class="erreur">{{ e }}</div>{% endfor %}
+  </div>
+  {% endfor %}
+  <p>Seuil obtenu : <strong id="apercu">—</strong> DA</p>
+  <button>Enregistrer et lancer la revue analytique</button> <a class="bouton secondaire" href="{{ mission.get_absolute_url }}">Annuler</a>
+</form>
+</div>
+{{ bases|json_script:"bases-donnees" }}
+<script>
+(function () {
+  var bases = {};
+  JSON.parse(document.getElementById("bases-donnees").textContent).forEach(function (b) { bases[b.code] = b; });
+  function fr(n) { return Math.round(n).toLocaleString("fr-FR"); }
+  document.querySelectorAll(".seuil-propose").forEach(function (e) {
+    e.textContent = fr(Math.abs(parseFloat(e.dataset.montant)) * parseFloat(e.dataset.taux) / 100) + " DA";
+  });
+  var base = document.getElementById("id_base"), montant = document.getElementById("id_montant_base"),
+      taux = document.getElementById("id_taux"), apercu = document.getElementById("apercu");
+  function maj() {
+    var m = parseFloat((montant.value || "").replace(",", ".")), t = parseFloat((taux.value || "").replace(",", "."));
+    apercu.textContent = isNaN(m) || isNaN(t) ? "—" : fr(Math.abs(m) * t / 100);
+  }
+  base.addEventListener("change", function () {
+    var b = bases[base.value];
+    if (b && b.montant !== null) { montant.value = b.montant; }
+    if (b) { taux.value = b.propose; }
+    maj();
+  });
+  montant.addEventListener("input", maj); taux.addEventListener("input", maj); maj();
+})();
+</script>
+{% endblock %}

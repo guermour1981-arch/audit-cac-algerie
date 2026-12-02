@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% load audit %}
+{% block titre %}Revue analytique – {{ mission.entite }}{% endblock %}
+{% block contenu %}
+<p class="estompe"><a href="{{ mission.get_absolute_url }}">{{ mission }}</a></p>
+<h1>Revue analytique N / N-1</h1>
+<p class="sous">NAA 520 · comparaison des soldes de clôture avec {% if a_n1 %}la balance de clôture de l'exercice précédent{% else %}les soldes d'ouverture (pas de mission N-1 : charges et produits non comparés){% endif %}.</p>
+
+{% if seuil %}
+<div class="grille">
+  <div class="carte"><div class="chiffre">{{ seuil.seuil_execution|da }}</div><div class="etiquette">Seuil d'exécution (DA) · <a href="{% url 'audit:seuil' mission.pk %}">modifier</a></div></div>
+  <div class="carte"><div class="chiffre">{{ seuil.seuil_variation_pct|pct:0 }} %</div><div class="etiquette">Variation à expliquer</div></div>
+  <div class="carte"><div class="chiffre">{{ nb_significatives }}</div><div class="etiquette">variations significatives</div></div>
+</div>
+<p class="estompe">Chaque variation significative crée une anomalie « Revue analytique » à expliquer et justifier depuis la page de la mission ou la feuille de travail de la section.</p>
+{% else %}
+<ul class="messages"><li class="warning">Seuil de signification non fixé : les variations ne peuvent pas être qualifiées. <a href="{% url 'audit:seuil' mission.pk %}">Fixer le seuil</a></li></ul>
+{% endif %}
+
+<h2>Ratios clés (C12)</h2>
+<div class="tableau"><table>
+<tr><th>Ratio</th><th class="num">N</th><th class="num">N-1</th><th>Unité</th></tr>
+{% for r in ratios %}<tr><td>{{ r.libelle }}</td><td class="num">{{ r.n|pct }}</td><td class="num">{{ r.n1|pct }}</td><td class="estompe">{{ r.unite }}</td></tr>{% empty %}<tr><td colspan="4" class="estompe">Importez la balance pour calculer les ratios.</td></tr>{% endfor %}
+</table></div>
+{% if not a_n1 %}<p class="estompe">Les ratios N-1 s'affichent quand la balance de l'exercice précédent est importée dans la mission N-1.</p>{% endif %}
+
+<h2>Variations par section du dossier annuel</h2>
+{% for s in sections %}
+<h3><a href="{% url 'audit:feuille' mission.pk s.reference %}">{{ s.reference }} – {{ s.titre }}</a> {% if s.nb_significatives %}<span class="badge alerte">{{ s.nb_significatives }} à expliquer</span>{% endif %}</h3>
+<div class="tableau"><table class="revue">
+<tr><th>Compte</th><th>Libellé</th><th class="num">N</th><th class="num">N-1</th><th class="num">Variation</th><th class="num">%</th></tr>
+{% for l in s.lignes %}<tr{% if l.significative %} style="background:#fff7e8"{% endif %}>
+<td>{{ l.compte }}</td><td>{{ l.libelle }}</td><td class="num">{{ l.n|solde }}</td><td class="num">{{ l.n1|solde }}</td>
+<td class="num">{{ l.variation|da }}</td><td class="num">{{ l.variation_pct|pct }}{% if l.significative %} <span class="badge alerte">à expliquer</span>{% endif %}</td>
+</tr>{% endfor %}
+</table></div>
+{% empty %}<p class="estompe">Aucune balance importée.</p>{% endfor %}
+{% endblock %}

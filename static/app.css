@@ -34,3 +34,6 @@ input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--bord);
 .champ{margin-bottom:12px}.erreur{color:var(--grave);font-size:13px}
 .barre{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px}
 .estompe{color:var(--doux)}
+table.revue{table-layout:fixed;min-width:640px}
+table.revue th:nth-child(1){width:10%}table.revue th:nth-child(2){width:30%}
+table.revue th:nth-child(3),table.revue th:nth-child(4),table.revue th:nth-child(5){width:16%}table.revue th:nth-child(6){width:12%}
