@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titre %}Tableau de bord{% endblock %}
+{% block contenu %}
+<h1>Entités contrôlées</h1>
+<p class="sous">{% if cabinet %}{{ cabinet.nom }}{% if cabinet.numero_agrement %} · agrément n° {{ cabinet.numero_agrement }}{% endif %}{% else %}<a href="{% url 'dossiers:cabinet' %}">Renseignez l'identité du cabinet</a> : elle figure sur chaque rapport.{% endif %}</p>
+<div class="barre"><a class="bouton" href="{% url 'dossiers:entite_creer' %}">Nouvelle entité</a></div>
+{% if entites %}
+<div class="tableau"><table>
+<tr><th>Entité</th><th>Forme</th><th>Missions</th><th>Dernière mission</th></tr>
+{% for e in entites %}{% with derniere=e.missions.all|first %}
+<tr><td><a href="{{ e.get_absolute_url }}">{{ e.raison_sociale }}</a></td><td>{{ e.forme_juridique }}</td>
+<td>{{ e.missions.all|length }}</td>
+<td>{% if derniere %}<a href="{{ derniere.get_absolute_url }}">Exercice {{ derniere.annee }}</a> · {{ derniere.get_statut_display }}{% else %}—{% endif %}</td></tr>
+{% endwith %}{% endfor %}
+</table></div>
+{% else %}<div class="carte">Aucune entité pour l'instant. Commencez par créer une entité, puis une mission par exercice.</div>{% endif %}
+{% endblock %}

@@ -1,0 +1,36 @@
+:root{--fond:#f6f7f9;--carte:#fff;--texte:#1d2330;--doux:#5b6475;--bord:#dfe3ea;--accent:#1f5fae;--ok:#1d7a46;--alerte:#b45309;--grave:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--fond);color:var(--texte);font-size:15px;line-height:1.45}
+[dir=rtl] body{font-family:Tahoma,"Segoe UI",Arial,sans-serif}
+header{background:#14213d;color:#fff;padding:10px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header a{color:#fff;text-decoration:none}
+header .titre{font-weight:600;margin-inline-end:auto}
+header form{display:inline;margin:0}
+header select,header button{font-size:13px}
+main{max-width:1200px;margin:0 auto;padding:20px 16px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 10px}h3{font-size:15px;margin:18px 0 8px}
+.sous{color:var(--doux);margin:0 0 16px}
+.carte{background:var(--carte);border:1px solid var(--bord);border-radius:8px;padding:16px;margin-bottom:16px}
+.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.chiffre{font-size:22px;font-weight:600}.etiquette{color:var(--doux);font-size:13px}
+table{width:100%;border-collapse:collapse;background:var(--carte)}
+th,td{padding:7px 8px;border-bottom:1px solid var(--bord);text-align:start;vertical-align:top}
+th{font-size:13px;color:var(--doux);font-weight:600}
+td.num,th.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tableau{overflow-x:auto}
+a{color:var(--accent)}
+.bouton,button{display:inline-block;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:7px 14px;font-size:14px;cursor:pointer;text-decoration:none}
+.bouton.secondaire{background:#e8edf5;color:var(--texte)}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#e8edf5}
+.badge.bloquante,.badge.ecart{background:#fde3e1;color:var(--grave)}
+.badge.importante,.badge.alerte{background:#fdebd3;color:var(--alerte)}
+.badge.conforme,.badge.justifiee,.badge.ajustee{background:#dcf3e5;color:var(--ok)}
+.messages{list-style:none;padding:0;margin:0 0 16px}
+.messages li{padding:10px 12px;border-radius:6px;margin-bottom:6px;background:#e8edf5}
+.messages .success{background:#dcf3e5}.messages .error{background:#fde3e1}.messages .warning{background:#fdebd3}
+form.ligne{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+label{display:block;font-size:13px;color:var(--doux);margin-bottom:3px}
+input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--bord);border-radius:6px;max-width:100%}
+.champ{margin-bottom:12px}.erreur{color:var(--grave);font-size:13px}
+.barre{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px}
+.estompe{color:var(--doux)}

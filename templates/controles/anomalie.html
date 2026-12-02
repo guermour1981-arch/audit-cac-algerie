@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% load audit %}
+{% block titre %}Anomalie{% endblock %}
+{% block contenu %}
+<p class="estompe"><a href="{{ a.mission.get_absolute_url }}#anomalies">{{ a.mission }}</a></p>
+<h1>{{ a.titre }}</h1>
+<p class="sous"><span class="badge {{ a.gravite }}">{{ a.get_gravite_display }}</span> {{ a.get_famille_display }}{% if a.section_dossier %} · dossier {{ a.section_dossier }}{% endif %}</p>
+<div class="carte">
+  <p>{{ a.detail }}</p>
+  {% if a.montant is not None %}<p>Montant : <strong>{{ a.montant|da }} DA</strong></p>{% endif %}
+  {% if a.reference %}<p class="estompe">Référence : {{ a.reference }}</p>{% endif %}
+  {% if a.traite_le %}<p class="estompe">Traitée le {{ a.traite_le|date:"d/m/Y H:i" }} par {{ a.traite_par }}</p>{% endif %}
+</div>
+<div class="carte">
+<form method="post">{% csrf_token %}
+  <div class="champ"><label>Statut</label><select name="statut">{% for v, l in statuts %}<option value="{{ v }}" {% if v == a.statut %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="champ"><label>Justification (obligatoire pour clore)</label><textarea name="justification" rows="5" style="width:100%">{{ a.justification }}</textarea></div>
+  <button>Enregistrer</button>
+</form>
+</div>
+{% endblock %}

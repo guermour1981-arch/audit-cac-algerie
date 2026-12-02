@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titre %}{{ entite }}{% endblock %}
+{% block contenu %}
+<h1>{{ entite.raison_sociale }}</h1>
+<p class="sous">{{ entite.get_forme_juridique_display }}{% if entite.nif %} · NIF {{ entite.nif }}{% endif %}{% if entite.registre_commerce %} · RC {{ entite.registre_commerce }}{% endif %}{% if entite.cotee %} · cotée{% endif %}</p>
+<div class="barre">
+  <a class="bouton" href="{% url 'dossiers:mission_creer' entite.pk %}">Nouvelle mission</a>
+  <a class="bouton secondaire" href="{% url 'dossiers:entite_modifier' entite.pk %}">Modifier la fiche</a>
+</div>
+<h2>Missions</h2>
+{% if missions %}<div class="tableau"><table><tr><th>Exercice</th><th>Clôture</th><th>Étape</th></tr>
+{% for m in missions %}<tr><td><a href="{{ m.get_absolute_url }}">{{ m.annee }}</a></td><td>{{ m.exercice_fin|date:"d/m/Y" }}</td><td>{{ m.get_statut_display }}</td></tr>{% endfor %}
+</table></div>{% else %}<p class="estompe">Aucune mission.</p>{% endif %}
+
+<h2>Dossier permanent</h2>
+<div class="carte">
+<form class="ligne" method="post" enctype="multipart/form-data" action="{% url 'dossiers:piece_permanente' entite.pk %}">{% csrf_token %}
+  <div><label>Référence CNC</label>{{ piece_form.reference }}</div>
+  <div><label>Titre (facultatif)</label>{{ piece_form.titre }}</div>
+  <div><label>Fichier</label>{{ piece_form.fichier }}</div>
+  <div><label>Mis à jour le</label>{{ piece_form.date_mise_a_jour }}</div>
+  <button>Ajouter la pièce</button>
+</form>
+</div>
+{% if pieces %}<div class="tableau"><table><tr><th>Réf.</th><th>Titre</th><th>Mise à jour</th><th>Fichier</th></tr>
+{% for p in pieces %}<tr><td>{{ p.reference }}</td><td>{{ p.titre }}</td><td>{{ p.date_mise_a_jour|date:"d/m/Y"|default:"—" }}</td><td>{% if p.fichier %}<a href="{{ p.fichier.url }}">Ouvrir</a>{% endif %}</td></tr>{% endfor %}
+</table></div>{% endif %}
+{% endblock %}

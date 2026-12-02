@@ -1,0 +1,87 @@
+{% extends "base.html" %}{% load audit %}
+{% block titre %}{{ mission.entite }} – {{ mission.annee }}{% endblock %}
+{% block contenu %}
+<p class="estompe"><a href="{{ mission.entite.get_absolute_url }}">{{ mission.entite }}</a></p>
+<h1>Exercice clos le {{ mission.exercice_fin|date:"d/m/Y" }}</h1>
+<p class="sous">Étape : {{ mission.get_statut_display }}{% if mission.mission_precedente %} · N-1 : <a href="{{ mission.mission_precedente.get_absolute_url }}">{{ mission.mission_precedente.annee }}</a>{% endif %} · <a href="{% url 'dossiers:mission_modifier' mission.pk %}">modifier la mission</a></p>
+
+<div class="grille">
+  <div class="carte"><div class="chiffre">{{ nb_balance }}</div><div class="etiquette">comptes en balance</div></div>
+  <div class="carte"><div class="chiffre">{{ nb_ecritures }}</div><div class="etiquette">lignes de grand livre</div></div>
+  <div class="carte"><div class="chiffre">{{ nb_ouvertes }}</div><div class="etiquette">anomalies ouvertes</div></div>
+  <div class="carte"><div class="chiffre">{{ nb_bloquantes }}</div><div class="etiquette">dont bloquantes</div></div>
+</div>
+
+<h2>Importer un fichier</h2>
+<div class="carte">
+<form class="ligne" method="post" enctype="multipart/form-data" action="{% url 'comptabilite:import_ajouter' mission.pk %}">{% csrf_token %}
+  <div><label for="{{ import_form.type_fichier.id_for_label }}">Type</label>{{ import_form.type_fichier }}</div>
+  <div><label for="{{ import_form.fichier.id_for_label }}">Fichier (.xlsx, .xls, .csv ou .pdf pour la liasse)</label>{{ import_form.fichier }}</div>
+  <button>Importer et contrôler</button>
+</form>
+</div>
+{% if imports %}<div class="tableau"><table><tr><th>Date</th><th>Type</th><th>Fichier</th><th>Résultat</th></tr>
+{% for i in imports %}<tr><td>{{ i.importe_le|date:"d/m/Y H:i" }}</td><td>{{ i.get_type_fichier_display }}</td><td>{{ i.nom_original }}</td>
+<td>{% if i.statut == "correspondance" %}<a href="{% url 'comptabilite:correspondance' i.pk %}">Colonnes à préciser</a>{% else %}<span class="badge {% if i.statut == 'reussi' %}conforme{% elif i.statut == 'echec' %}bloquante{% endif %}">{{ i.get_statut_display }}</span> {{ i.message }}{% endif %}</td></tr>{% endfor %}
+</table></div>{% endif %}
+
+{% if agregats %}
+<h2>Agrégats reconstitués depuis la balance <a class="estompe" style="font-size:13px" href="{% url 'comptabilite:balance' mission.pk %}">voir la balance</a></h2>
+<div class="grille">
+  <div class="carte"><div class="chiffre">{{ agregats.total_actif|da }}</div><div class="etiquette">Total actif (DA)</div></div>
+  <div class="carte"><div class="chiffre">{{ agregats.total_passif|da }}</div><div class="etiquette">Total passif (DA)</div></div>
+  <div class="carte"><div class="chiffre">{{ agregats.capitaux_propres|da }}</div><div class="etiquette">Capitaux propres (DA)</div></div>
+  <div class="carte"><div class="chiffre">{{ agregats.chiffre_affaires|da }}</div><div class="etiquette">Chiffre d'affaires (DA)</div></div>
+  <div class="carte"><div class="chiffre">{{ agregats.resultat|da }}</div><div class="etiquette">Résultat net (DA)</div></div>
+</div>
+{% endif %}
+
+<h2>Liasse fiscale : concordance</h2>
+<div class="tableau"><table>
+<tr><th>Poste</th><th class="num">Liasse</th><th class="num">Balance</th><th class="num">Écart</th><th>Lecture</th><th></th></tr>
+{% for l in liasse %}<tr>
+<td>{{ l.libelle }}</td>
+<td class="num">{{ l.valeur.montant|da }}</td><td class="num">{{ l.balance|da }}</td>
+<td class="num">{% if l.ecart is not None %}<span class="badge {% if l.ecart > 1 or l.ecart < -1 %}ecart{% else %}conforme{% endif %}">{{ l.ecart|da }}</span>{% endif %}</td>
+<td>{% if l.valeur %}{% if l.valeur.confirme %}<span class="badge conforme">confirmé</span>{% elif l.valeur.a_confirmer %}<span class="badge importante">à confirmer</span>{% endif %} <span class="estompe">{{ l.valeur.get_methode_display }}{% if l.valeur.page %}, p. {{ l.valeur.page }}{% endif %}</span>{% else %}<span class="estompe">non lu</span>{% endif %}</td>
+<td><a href="{% url 'comptabilite:liasse_poste' mission.pk l.code %}">{% if l.valeur %}vérifier{% else %}saisir{% endif %}</a></td>
+</tr>{% endfor %}
+</table></div>
+
+<h2 id="anomalies">Anomalies</h2>
+<div class="barre">
+  <form method="post" action="{% url 'controles:relancer' mission.pk %}">{% csrf_token %}<button class="secondaire">Relancer les contrôles</button></form>
+  {% if derniere_execution %}<span class="estompe">Dernier passage : {{ derniere_execution.lancee_le|date:"d/m/Y H:i" }}</span>{% endif %}
+</div>
+{% if derniere_execution %}<div class="tableau"><table><tr><th>Contrôle</th><th>Résultat</th><th class="num">Anomalies</th></tr>
+{% for r in derniere_execution.resultats %}<tr><td>{{ r.controle }}</td><td><span class="badge {% if r.resultat == 'conforme' %}conforme{% elif r.resultat == 'écart' %}ecart{% elif r.resultat == 'alerte' %}alerte{% endif %}">{{ r.resultat }}</span></td><td class="num">{{ r.anomalies }}</td></tr>{% endfor %}
+</table></div>{% endif %}
+{% if anomalies %}<h3>Détail</h3><div class="tableau"><table>
+<tr><th>Gravité</th><th>Anomalie</th><th>Compte</th><th class="num">Montant</th><th>Dossier</th><th>Statut</th></tr>
+{% for a in anomalies %}<tr{% if not a.toujours_presente %} class="estompe"{% endif %}>
+<td><span class="badge {{ a.gravite }}">{{ a.get_gravite_display }}</span></td>
+<td><a href="{% url 'controles:anomalie' a.pk %}">{{ a.titre }}</a><div class="estompe">{{ a.detail }}</div>{% if a.reference %}<div class="estompe">Réf. : {{ a.reference }}</div>{% endif %}</td>
+<td>{{ a.compte }}</td><td class="num">{{ a.montant|da }}</td><td>{{ a.section_dossier }}</td>
+<td><span class="badge {{ a.statut }}">{{ a.get_statut_display }}</span>{% if not a.toujours_presente %}<div>plus relevée</div>{% endif %}</td>
+</tr>{% endfor %}
+</table></div>{% endif %}
+
+<h2>Dossiers de la mission (référentiel CNC)</h2>
+<div class="carte">
+<form class="ligne" method="post" enctype="multipart/form-data" action="{% url 'dossiers:piece_mission' mission.entite.pk mission.pk %}">{% csrf_token %}
+  <div><label>Référence CNC</label>{{ piece_form.reference }}</div>
+  <div><label>Titre (facultatif)</label>{{ piece_form.titre }}</div>
+  <div><label>Fichier</label>{{ piece_form.fichier }}</div>
+  <button>Ajouter la pièce</button>
+</form>
+</div>
+{% for code, titre, entrees in dossiers %}
+<h3>{{ titre }}</h3>
+<div class="tableau"><table><tr><th>Réf.</th><th>Désignation</th><th>Cadre</th><th class="num">Pièces</th></tr>
+{% for ref, des, cadre, n in entrees %}<tr><td>{{ ref }}</td><td>{{ des }}</td><td class="estompe">{{ cadre }}</td><td class="num">{% if n %}<span class="badge conforme">{{ n }}</span>{% else %}—{% endif %}</td></tr>{% endfor %}
+</table></div>
+{% endfor %}
+{% if pieces %}<h3>Pièces déposées</h3><div class="tableau"><table><tr><th>Réf.</th><th>Titre</th><th>Ajoutée le</th><th></th></tr>
+{% for p in pieces %}<tr><td>{{ p.reference }}</td><td>{{ p.titre }}</td><td>{{ p.ajoute_le|date:"d/m/Y" }}</td><td>{% if p.fichier %}<a href="{{ p.fichier.url }}">Ouvrir</a>{% endif %}</td></tr>{% endfor %}
+</table></div>{% endif %}
+{% endblock %}

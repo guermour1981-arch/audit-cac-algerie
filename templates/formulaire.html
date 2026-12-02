@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titre %}{{ titre }}{% endblock %}
+{% block contenu %}
+<h1>{{ titre }}</h1>{% if aide %}<p class="sous">{{ aide }}</p>{% endif %}
+<div class="carte">
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for champ in form %}
+  <div class="champ">
+    {% if champ.field.widget.input_type == "checkbox" %}<label>{{ champ }} {{ champ.label }}</label>
+    {% else %}<label for="{{ champ.id_for_label }}">{{ champ.label }}</label>{{ champ }}{% endif %}
+    {% if champ.help_text %}<div class="estompe">{{ champ.help_text }}</div>{% endif %}
+    {% for e in champ.errors %}<div class="erreur">{{ e }}</div>{% endfor %}
+  </div>
+  {% endfor %}
+  <button>Enregistrer</button> <a class="bouton secondaire" href="javascript:history.back()">Annuler</a>
+</form>
+</div>
+{% endblock %}

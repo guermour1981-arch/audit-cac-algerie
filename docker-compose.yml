@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgres:17
+    env_file: .env
+    volumes:
+      - donnees_db:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  app:
+    build: .
+    env_file: .env
+    environment:
+      MEDIA_ROOT: /app/media
+    depends_on:
+      - db
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - pieces:/app/media
+    restart: unless-stopped
+
+volumes:
+  donnees_db:
+  pieces:

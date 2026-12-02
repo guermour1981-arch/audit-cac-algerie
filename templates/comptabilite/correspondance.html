@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load audit %}
+{% block titre %}Colonnes du fichier{% endblock %}
+{% block contenu %}
+<h1>Indiquez les colonnes du fichier</h1>
+<p class="sous">{{ imp.get_type_fichier_display }} « {{ imp.nom_original }} ». La correspondance sera mémorisée pour {{ imp.mission.entite }}.</p>
+<h2>Aperçu à partir de la ligne d'en-tête</h2>
+<div class="tableau"><table>
+{% for ligne in apercu %}<tr>{% for c in ligne %}<td>{{ c|cellule }}</td>{% endfor %}</tr>{% endfor %}
+</table></div>
+<div class="carte" style="margin-top:16px">
+<form method="post">{% csrf_token %}
+  {% for champ in form %}<div class="champ"><label for="{{ champ.id_for_label }}">{{ champ.label }}</label>{{ champ }}{% for e in champ.errors %}<div class="erreur">{{ e }}</div>{% endfor %}</div>{% endfor %}
+  <button>Importer avec ces colonnes</button>
+</form>
+</div>
+{% endblock %}

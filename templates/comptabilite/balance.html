@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% load audit %}
+{% block titre %}Balance {{ mission.annee }}{% endblock %}
+{% block contenu %}
+<p class="estompe"><a href="{{ mission.get_absolute_url }}">{{ mission }}</a></p>
+<h1>Balance générale</h1>
+<form class="ligne" method="get"><div><label>Comptes commençant par</label><input name="compte" value="{{ filtre }}"></div><button class="secondaire">Filtrer</button></form>
+<div class="tableau" style="margin-top:12px"><table>
+<tr><th>Compte</th><th>Libellé</th><th class="num">Ouverture</th><th class="num">Mvt débit</th><th class="num">Mvt crédit</th><th class="num">Clôture</th><th class="num">Ligne</th></tr>
+{% for l in lignes %}<tr><td>{{ l.compte }}</td><td>{{ l.libelle }}</td><td class="num">{{ l.solde_ouverture|da }}</td><td class="num">{{ l.mouvement_debit|da }}</td><td class="num">{{ l.mouvement_credit|da }}</td><td class="num">{{ l.solde_cloture|da }}</td><td class="num estompe">{{ l.ligne_source }}</td></tr>{% endfor %}
+</table></div>
+<p class="estompe">Soldes signés : positif = débiteur, négatif = créditeur.</p>
+{% endblock %}
