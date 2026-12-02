@@ -30,12 +30,17 @@ class Agregats:
     produits: Decimal = ZERO
     chiffre_affaires: Decimal = ZERO
     capital: Decimal = ZERO
+    impots_resultat: Decimal = ZERO  # comptes 69 (impôts sur les résultats et assimilés)
     compte_resultat_bilan: Decimal = ZERO  # solde créditeur du compte 12, s'il est déjà affecté
     details: dict = field(default_factory=dict)
 
     @property
     def resultat(self):
         return self.produits - self.charges
+
+    @property
+    def resultat_avant_impot(self):
+        return self.resultat + self.impots_resultat
 
     @property
     def total_actif(self):
@@ -92,6 +97,8 @@ def agreger(lignes, solde="cloture"):
                 a.passifs_non_courants += -s
         elif classe == "6":
             a.charges += s
+            if c.startswith("69"):
+                a.impots_resultat += s
         elif classe == "7":
             a.produits += -s
             if c.startswith("70"):

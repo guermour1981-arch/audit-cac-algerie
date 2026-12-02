@@ -16,6 +16,8 @@ from django.utils import timezone
 from comptabilite.etats import agreger, correspondance_liasse
 from comptabilite.liasse import POSTES
 from dossiers.referentiel import section_annuelle_pour_compte
+from planification import analytique
+from planification.models import SeuilSignification
 
 from .models import Anomalie, ExecutionControles
 
@@ -40,6 +42,7 @@ class Contexte:
     ecritures: list
     liasse: dict
     balance_n1: list
+    seuil: object = None
 
 
 def anomalie(controle, cle, famille, gravite, titre, detail="", compte="", montant=None, reference=""):
@@ -346,6 +349,32 @@ def delais_du_rapport(ctx):
     return ("non applicable" if not res else "rappel"), res
 
 
+# --- Revue analytique -----------------------------------------------------------------------
+
+def revue_analytique(ctx):
+    """Variations N / N-1 par rubrique à expliquer (NAA 520), au regard du seuil de planification."""
+    if not ctx.balance:
+        return "non applicable", []
+    if ctx.seuil is None:
+        return "seuil non défini", []
+    lignes, source = analytique.comparatif(ctx.mission, ctx.balance)
+    res = []
+    for l in analytique.variations_significatives(lignes, ctx.seuil):
+        pct = f" ({l.variation:+.1f} %)".replace(".", ",") if l.variation is not None else " (N-1 nul)"
+        a = anomalie(
+            "ANALYTIQUE", l.code, "analytique",
+            "importante" if abs(l.ecart) >= ctx.seuil.seuil_global else "info",
+            f"Variation significative : {l.libelle}",
+            f"N {fmt(l.n)}, N-1 {fmt(l.n1)}, écart {fmt(l.ecart)}{pct}. Source N-1 : {source}. "
+            f"Seuil de planification {fmt(ctx.seuil.seuil_planification)}. "
+            "Obtenir et documenter l'explication de la direction, puis la corroborer.",
+            montant=l.ecart, reference="NAA 520 – procédures analytiques",
+        )
+        a["section_dossier"] = l.section
+        res.append(a)
+    return ("rien à signaler" if not res else "à expliquer"), res
+
+
 CONTROLES = [
     ("Balance équilibrée", balance_equilibree),
     ("Balance cohérente compte par compte", balance_coherente_par_compte),
@@ -358,6 +387,7 @@ CONTROLES = [
     ("Analyse du grand livre", analyse_grand_livre),
     ("Capitaux propres et capital", capitaux_propres_et_capital),
     ("Délais du rapport", delais_du_rapport),
+    ("Revue analytique N / N-1", revue_analytique),
 ]
 
 
@@ -369,6 +399,7 @@ def construire_contexte(mission):
         ecritures=list(mission.ecritures.all()),
         liasse={v.poste: v for v in mission.liasse.all()},
         balance_n1=balance_n1,
+        seuil=SeuilSignification.objects.filter(mission=mission).first(),
     )
 
 

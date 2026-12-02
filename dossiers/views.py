@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from comptabilite.etats import agreger
 from comptabilite.forms import ImportForm
 from comptabilite.liasse import POSTES
+from planification.models import SeuilSignification
 
 from .forms import CabinetForm, EntiteForm, MissionForm, PieceForm
 from .models import Cabinet, Entite, Mission
@@ -120,6 +121,8 @@ def mission(request, pk):
         "nb_ouvertes": len(ouvertes),
         "nb_bloquantes": sum(1 for a in ouvertes if a.gravite == "bloquante"),
         "derniere_execution": mission.executions.first(),
+        "seuil": SeuilSignification.objects.filter(mission=mission).first(),
+        "nb_variations": sum(1 for a in ouvertes if a.controle == "ANALYTIQUE"),
         "import_form": ImportForm(),
         "piece_form": PieceForm(),
         "pieces": mission.pieces.all(),

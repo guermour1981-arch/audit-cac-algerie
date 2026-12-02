@@ -1,0 +1,14 @@
+{% load audit %}{% if lignes %}
+<h2>{{ titre }}</h2>
+<div class="tableau"><table>
+<tr><th>Rubrique</th><th class="num">N (DA)</th><th class="num">N-1 (DA)</th><th class="num">Écart (DA)</th><th class="num">Variation</th><th>Dossier</th><th>Explication</th></tr>
+{% for l, significative, a in lignes %}<tr>
+<td>{{ l.libelle }}<div class="estompe">{{ l.comptes|join:", "|truncatechars:80 }}</div></td>
+<td class="num">{{ l.n|da }}</td><td class="num">{{ l.n1|da }}</td>
+<td class="num">{% if significative %}<span class="badge importante">{{ l.ecart|da }}</span>{% else %}{{ l.ecart|da }}{% endif %}</td>
+<td class="num">{% if l.variation is not None %}{{ l.variation|decimal1 }} %{% elif l.ecart %}nouveau{% else %}—{% endif %}</td>
+<td>{{ l.section }}</td>
+<td>{% if a %}<a href="{% url 'controles:anomalie' a.pk %}"><span class="badge {{ a.statut }}">{{ a.get_statut_display }}</span></a>{% if a.justification %}<div class="estompe">{{ a.justification|truncatechars:120 }}</div>{% endif %}{% elif significative %}<span class="estompe">relancer les contrôles</span>{% endif %}</td>
+</tr>{% endfor %}
+</table></div>
+{% endif %}

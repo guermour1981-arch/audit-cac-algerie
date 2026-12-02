@@ -23,3 +23,18 @@ def da(valeur):
 @register.filter
 def cellule(valeur):
     return "" if valeur is None else valeur
+
+
+@register.filter
+def decimal1(valeur):
+    """Nombre à une décimale, virgule décimale : 12,3. Tiret si absent."""
+    if valeur in (None, ""):
+        return "—"
+    return f"{Decimal(valeur):.1f}".replace(".", ",")
+
+
+@register.filter
+def decimal2(valeur):
+    if valeur in (None, ""):
+        return "—"
+    return f"{Decimal(valeur):.2f}".replace(".", ",")

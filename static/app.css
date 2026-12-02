@@ -34,3 +34,4 @@ input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--bord);
 .champ{margin-bottom:12px}.erreur{color:var(--grave);font-size:13px}
 .barre{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px}
 .estompe{color:var(--doux)}
+@media print{header,form,.barre,.messages{display:none}body{background:#fff;font-size:12px}.carte{border:0;padding:0}main{max-width:none;padding:0}}
