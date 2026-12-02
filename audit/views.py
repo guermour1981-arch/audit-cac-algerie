@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from controles.models import Anomalie
 from controles.moteur import executer
@@ -11,8 +12,8 @@ from dossiers.models import Mission
 from dossiers.referentiel import DOSSIER_ANNUEL
 
 from . import calculs
-from .forms import FeuilleForm, SeuilForm
-from .models import FeuilleTravail, Seuil
+from .forms import AjustementForm, FeuilleForm, SeuilForm
+from .models import Ajustement, FeuilleTravail, Seuil
 
 SECTIONS = {ref: titre for ref, titre, _ in DOSSIER_ANNUEL}
 
@@ -148,3 +149,49 @@ def tableau_feuilles(mission):
             "ouvertes": ouvertes.get(ref, 0),
         })
     return lignes
+
+
+@login_required
+def ajustements(request, mission_pk):
+    """Synthèse des ajustements proposés (dossier annuel) et cumul des anomalies non corrigées face au seuil."""
+    from rapports.redaction import anomalies_non_corrigees, montant_retenu
+
+    mission = get_object_or_404(Mission.objects.select_related("entite"), pk=mission_pk)
+    form = AjustementForm(request.POST or None, mission=mission)
+    if request.method == "POST" and form.is_valid():
+        a = form.save(commit=False)
+        a.mission = mission
+        a.save()
+        messages.success(request, "Ajustement ajouté à la synthèse.")
+        return redirect("audit:ajustements", mission_pk=mission.pk)
+    liste = list(mission.ajustements.select_related("anomalie"))
+    non_corriges = [a for a in liste if a.non_corrige]
+    nc = anomalies_non_corrigees(mission)
+    return render(request, "audit/ajustements.html", {
+        "mission": mission,
+        "form": form,
+        "ajustements": liste,
+        "statuts": Ajustement.Statut.choices,
+        "nc": nc,
+        "totaux": {
+            "resultat": sum((a.incidence_resultat for a in non_corriges), Decimal("0")),
+            "capitaux_propres": sum((a.incidence_capitaux_propres for a in non_corriges), Decimal("0")),
+            "retenu": sum((montant_retenu(a) for a in non_corriges), Decimal("0")),
+            "comptabilises": sum((a.incidence_resultat for a in liste if not a.non_corrige), Decimal("0")),
+        },
+        "part_seuil": (nc["total"] * 100 / nc["seuil"].seuil_signification) if nc["seuil"] and nc["seuil"].seuil_signification else None,
+    })
+
+
+@login_required
+@require_POST
+def ajustement_statut(request, mission_pk, pk):
+    a = get_object_or_404(Ajustement, pk=pk, mission_id=mission_pk)
+    if "supprimer" in request.POST:
+        a.delete()
+        messages.success(request, "Ajustement supprimé.")
+    elif request.POST.get("statut") in Ajustement.Statut.values:
+        a.statut = request.POST["statut"]
+        a.save(update_fields=["statut"])
+        messages.success(request, f"Statut mis à jour : {a.get_statut_display().lower()}.")
+    return redirect("audit:ajustements", mission_pk=mission_pk)

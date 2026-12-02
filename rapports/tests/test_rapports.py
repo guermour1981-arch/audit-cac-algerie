@@ -70,7 +70,7 @@ class PropositionOpinionTests(SimpleTestCase):
 
 
 @override_settings(MEDIA_ROOT=MEDIA)
-class RapportsTests(TestCase):
+class BaseRapports(TestCase):
     @classmethod
     def tearDownClass(cls):
         super().tearDownClass()
@@ -110,6 +110,8 @@ class RapportsTests(TestCase):
     def texte(self, r):
         return "\n".join(f"{s.titre}\n{s.texte}" for s in redaction.sections(r))
 
+
+class RapportsTests(BaseRapports):
     def test_page_et_valeurs_par_defaut(self):
         page = self.client.get(self.url())
         self.assertEqual(page.status_code, 200)

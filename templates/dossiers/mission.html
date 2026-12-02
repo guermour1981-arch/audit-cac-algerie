@@ -74,6 +74,13 @@
   <a class="bouton" href="{% url 'rapports:rapport' mission.pk 'general' %}">Rapport général</a>
   <a class="bouton secondaire" href="{% url 'rapports:rapport' mission.pk 'special' %}">Rapport spécial (conventions réglementées)</a>
 </div>
+<div class="barre">
+  <span class="estompe">Documents de la mission :</span>
+  <a class="bouton secondaire" href="{% url 'rapports:rapport' mission.pk 'mission' %}">Lettre de mission (C04)</a>
+  <a class="bouton secondaire" href="{% url 'audit:ajustements' mission.pk %}">Synthèse des ajustements</a>
+  <a class="bouton secondaire" href="{% url 'rapports:rapport' mission.pk 'gouvernance' %}">Lettre à la gouvernance (C17)</a>
+  <a class="bouton secondaire" href="{% url 'rapports:rapport' mission.pk 'affirmation' %}">Lettre d'affirmation (C14)</a>
+</div>
 
 <h2 id="anomalies">Anomalies</h2>
 <div class="barre">

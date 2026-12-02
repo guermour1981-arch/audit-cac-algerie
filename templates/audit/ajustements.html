@@ -1,0 +1,51 @@
+{% extends "base.html" %}{% load audit %}
+{% block titre %}Synthèse des ajustements – {{ mission.entite }}{% endblock %}
+{% block contenu %}
+<p class="estompe"><a href="{{ mission.get_absolute_url }}#rapports">{{ mission }}</a></p>
+<h1>Synthèse des ajustements</h1>
+<p class="sous">Écritures proposées à l'entité · cumul des anomalies non corrigées face au seuil (NAA 320) · annexe de la lettre d'affirmation (NAA 580)</p>
+
+<div class="grille">
+  <div class="carte"><div class="chiffre">{{ nc.ajustements|length }}</div><div class="etiquette">ajustements non comptabilisés</div></div>
+  <div class="carte"><div class="chiffre">{{ nc.liste|length }}</div><div class="etiquette">autres anomalies non corrigées</div></div>
+  <div class="carte"><div class="chiffre">{{ nc.total|da }}</div><div class="etiquette">cumul au-dessus du seuil insignifiant (DA)</div></div>
+  <div class="carte"><div class="chiffre">{% if nc.seuil %}{{ nc.seuil.seuil_signification|da }}{% else %}—{% endif %}</div><div class="etiquette">seuil de signification (DA){% if part_seuil is not None %} · cumul = {{ part_seuil|floatformat:0 }} %{% endif %}{% if not nc.seuil %} · <a href="{% url 'audit:seuil' mission.pk %}">fixer</a>{% endif %}</div></div>
+</div>
+{% if nc.depasse_seuil %}<ul class="messages"><li class="error">Le cumul des anomalies non corrigées atteint le seuil de signification : l'opinion sans réserve n'est plus possible sans correction (NAA 705).</li></ul>{% endif %}
+
+<h2>Écritures proposées</h2>
+{% if ajustements %}<div class="tableau"><table>
+<tr><th>N°</th><th>Libellé</th><th>Débit</th><th>Crédit</th><th class="num">Montant</th><th class="num">Incidence résultat</th><th class="num">Incidence capitaux propres</th><th>Statut</th><th></th></tr>
+{% for a in ajustements %}<tr{% if not a.non_corrige %} class="estompe"{% endif %}>
+<td>{{ forloop.counter }}</td>
+<td>{{ a.libelle }}{% if a.nature == "reclassement" %} <span class="badge">reclassement</span>{% endif %}{% if a.section_dossier %} <span class="estompe">{{ a.section_dossier }}</span>{% endif %}{% if a.anomalie %}<div class="estompe">Anomalie : <a href="{% url 'controles:anomalie' a.anomalie.pk %}">{{ a.anomalie.titre }}</a></div>{% endif %}{% if a.commentaire %}<div class="estompe">{{ a.commentaire }}</div>{% endif %}</td>
+<td>{{ a.compte_debit }}</td><td>{{ a.compte_credit }}</td>
+<td class="num">{{ a.montant|da }}</td><td class="num">{{ a.incidence_resultat|da }}</td><td class="num">{{ a.incidence_capitaux_propres|da }}</td>
+<td><form method="post" action="{% url 'audit:ajustement_statut' mission.pk a.pk %}">{% csrf_token %}
+  <select name="statut" onchange="this.form.submit()">{% for code, nom in statuts %}<option value="{{ code }}"{% if code == a.statut %} selected{% endif %}>{{ nom }}</option>{% endfor %}</select></form></td>
+<td><form method="post" action="{% url 'audit:ajustement_statut' mission.pk a.pk %}">{% csrf_token %}<button class="secondaire" name="supprimer" value="1">Supprimer</button></form></td>
+</tr>{% endfor %}
+<tr><th colspan="5">Total des ajustements non comptabilisés</th><th class="num">{{ totaux.resultat|da }}</th><th class="num">{{ totaux.capitaux_propres|da }}</th><th colspan="2"></th></tr>
+</table></div>
+<p class="estompe">Incidence avant impôt : un montant négatif réduit le résultat ou les capitaux propres. Les reclassements sont listés mais n'entrent pas dans le cumul. Ajustements comptabilisés par l'entité : incidence {{ totaux.comptabilises|da }} DA sur le résultat.</p>
+{% else %}<p class="estompe">Aucun ajustement proposé pour l'instant.</p>{% endif %}
+
+{% if nc.liste %}<h2>Autres anomalies non corrigées</h2>
+<div class="tableau"><table><tr><th>Anomalie</th><th class="num">Montant</th><th>Statut</th></tr>
+{% for a in nc.liste %}<tr><td><a href="{% url 'controles:anomalie' a.pk %}">{{ a.titre }}</a></td><td class="num">{{ a.montant|da }}</td><td><span class="badge {{ a.statut }}">{{ a.get_statut_display }}</span></td></tr>{% endfor %}
+</table></div>
+<p class="estompe">Pour les sortir du cumul : justifiez-les, ou reprenez-les dans un ajustement en le rattachant à l'anomalie.</p>{% endif %}
+
+<details class="carte"{% if form.errors %} open{% endif %}><summary>Ajouter un ajustement</summary>
+<form method="post">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for champ in form %}<div class="champ"><label for="{{ champ.id_for_label }}">{{ champ.label }}</label>{{ champ }}{% if champ.help_text %}<div class="estompe">{{ champ.help_text }}</div>{% endif %}{% for e in champ.errors %}<div class="erreur">{{ e }}</div>{% endfor %}</div>{% endfor %}
+  <button>Ajouter</button>
+</form></details>
+
+<div class="barre">
+  <a class="bouton secondaire" href="{% url 'rapports:rapport' mission.pk 'affirmation' %}">Lettre d'affirmation</a>
+  <a class="bouton secondaire" href="{% url 'rapports:rapport' mission.pk 'gouvernance' %}">Lettre à la gouvernance</a>
+  <a class="bouton secondaire" href="{% url 'rapports:rapport' mission.pk 'general' %}">Rapport général</a>
+</div>
+{% endblock %}

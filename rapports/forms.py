@@ -27,6 +27,29 @@ class ParametresSpecialForm(forms.ModelForm):
         widgets = {"date_rapport": DATE, "destinataire": forms.TextInput(attrs={"style": "width:100%"})}
 
 
+class ParametresLettreForm(forms.ModelForm):
+    """Lettre de mission, lettre d'affirmation et lettre à la gouvernance."""
+
+    class Meta:
+        model = Rapport
+        fields = ["destinataire", "lieu", "date_rapport", "honoraires", "signataires_entite"]
+        widgets = {"date_rapport": DATE, "destinataire": forms.TextInput(attrs={"style": "width:100%"}),
+                   "signataires_entite": forms.Textarea(attrs={"rows": 2, "style": "width:100%"})}
+        labels = {"date_rapport": "Date de la lettre"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        type_ = self.instance.type
+        if type_ != Rapport.Type.MISSION:
+            del self.fields["honoraires"]
+        if type_ == Rapport.Type.GOUVERNANCE:
+            del self.fields["signataires_entite"]
+        elif type_ == Rapport.Type.AFFIRMATION:
+            self.fields["date_rapport"].help_text = "NAA 580 : au plus près de la date du rapport général, jamais après."
+            self.fields["signataires_entite"].help_text = (
+                "Une ligne par signataire : en principe le premier dirigeant et le responsable financier.")
+
+
 class QuestionCleForm(forms.ModelForm):
     class Meta:
         model = QuestionCle

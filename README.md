@@ -11,6 +11,7 @@ Utilisatrice unique. Interface en français ; l'arabe (RTL) et l'anglais sont pr
 | 2 | Socle et import : cabinet, entités, missions, dossier permanent et annuel (structure CNC), import balance / grand livre Excel ou CSV, lecture de la liasse fiscale PDF, premiers contrôles automatiques | **fait** |
 | 3 | Moteur d'audit : seuil de signification, revue analytique, ratios, feuilles de travail | **fait** |
 | 4 | Rapports général et spécial en français, arabe et anglais, Word et PDF | **fait** |
+| 5 | Documents de chaque mission : lettre de mission, synthèse des ajustements, lettre à la gouvernance, lettre d'affirmation | **fait** |
 
 ## Ce que fait la version actuelle
 
@@ -67,6 +68,28 @@ Depuis la page de la mission, rubrique **Rapports** :
 
 À confronter au texte de la NAA 700 (non fourni) : paragraphes « Responsabilités de la direction » et « Responsabilités de
 l'auditeur », rédigés selon la formulation usuelle des normes internationales dont les NAA sont la transposition.
+
+## Documents de chaque mission (étape 5)
+
+Depuis la page de la mission, rubrique **Rapports**, ligne « Documents de la mission » (en français) :
+
+- **Lettre de mission** (C04 ; NAA 210, articles 7 et 8 du code de déontologie) : objet et durée du mandat, objectif de
+  l'audit, responsabilités du commissaire aux comptes et de la direction, rapports attendus (rapport spécial selon la forme
+  juridique), calendrier tiré des dates de la mission, honoraires en chiffres et en lettres, bloc « Lu et approuvé, bon pour
+  accord » à faire signer par l'entité.
+- **Synthèse des ajustements** : écritures proposées (compte débité, compte crédité, montant), incidence calculée sur le
+  résultat avant impôt et sur les capitaux propres, statut (proposé, comptabilisé, refusé), rattachement possible à une
+  anomalie. Les ajustements non comptabilisés entrent dans le cumul des anomalies non corrigées comparé au seuil de
+  signification, et donc dans l'aide au choix de l'opinion et les blocages du rapport général. Les reclassements sont listés
+  à part.
+- **Lettre à la gouvernance** (C17) : opinion envisagée et, si elle est modifiée, le problème qui la fonde (NAA 705),
+  observations prévues (NAA 706), questions clés (NAA 701), ajustements comptabilisés, anomalies non corrigées avec demande
+  de correction, faiblesses du contrôle interne (à compléter), indépendance.
+- **Lettre d'affirmation** (C14 ; NAA 580) : sur le papier à en-tête de l'entité, signée par la direction ; datée par défaut
+  comme le rapport général, avertissement si elle est postérieure ; anomalies non corrigées listées en annexe.
+
+Les mentions entre crochets sont à compléter ; un avertissement le rappelle tant qu'il en reste. Les PDF sont archivés au
+dossier du commissaire aux comptes sous C04, C14 et C17.
 
 ## Lancer l'application sur un poste (développement)
 

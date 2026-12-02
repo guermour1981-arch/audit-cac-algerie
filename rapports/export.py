@@ -12,6 +12,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
 
+from . import documents
 from .langues import langue as get_langue
 from .redaction import destinataire, sections, titre_rapport
 
@@ -76,6 +77,21 @@ def _rtl_run(run):
         rpr.append(OxmlElement("w:rtl"))
 
 
+def _identification(par, e, L):
+    T = L.T
+    par.add_run(e.raison_sociale).bold = True
+    details = [L.FORMES.get(e.forme_juridique, "")]
+    if e.capital_social:
+        details.append(T["capital"].format(montant=L.fmt(e.capital_social)))
+    if e.adresse:
+        details.append(e.adresse.replace("\n", ", "))
+    if e.registre_commerce:
+        details.append(T["rc"].format(numero=e.registre_commerce))
+    if e.nif:
+        details.append(T["nif"].format(numero=e.nif))
+    par.add_run("\n" + " – ".join(d for d in details if d))
+
+
 def docx(rapport, cabinet, code="fr"):
     L = get_langue(code)
     T = L.T
@@ -126,13 +142,19 @@ def docx(rapport, cabinet, code="fr"):
         paragraphes.append(h)
         return h
 
+    affirmation = rapport.type == "affirmation"  # lettre de la direction : papier à en-tête de l'entité
     section = doc.sections[0]
     entete = section.header.paragraphs[0]
-    entete.text = T["entete"].format(nom=cabinet.nom) + (
-        " – " + T["agrement"].format(numero=cabinet.numero_agrement) if cabinet.numero_agrement else "")
+    if affirmation:
+        entete.text = e.raison_sociale
+        coordonnees = [e.adresse.replace("\n", ", ")]
+    else:
+        entete.text = T["entete"].format(nom=cabinet.nom) + (
+            " – " + T["agrement"].format(numero=cabinet.numero_agrement) if cabinet.numero_agrement else "")
+        coordonnees = [cabinet.adresse.replace("\n", ", "), cabinet.telephone, cabinet.email]
     entete.alignment = WD_ALIGN_PARAGRAPH.CENTER
     pied = section.footer.paragraphs[0]
-    pied.text = " – ".join(x for x in [cabinet.adresse.replace("\n", ", "), cabinet.telephone, cabinet.email] if x) + f"    {T['page']} "
+    pied.text = " – ".join(x for x in coordonnees if x) + f"    {T['page']} "
     pied.alignment = WD_ALIGN_PARAGRAPH.CENTER
     _numero_de_page(pied)
     paragraphes += [entete, pied]
@@ -141,18 +163,9 @@ def docx(rapport, cabinet, code="fr"):
     titre(titre_principal, 0)
     ajouter(sous_titre, WD_ALIGN_PARAGRAPH.CENTER, italique=True)
 
-    ident = ajouter(aligne=DEBUT if L.RTL else None)
-    ident.add_run(e.raison_sociale).bold = True
-    details = [L.FORMES.get(e.forme_juridique, "")]
-    if e.capital_social:
-        details.append(T["capital"].format(montant=L.fmt(e.capital_social)))
-    if e.adresse:
-        details.append(e.adresse.replace("\n", ", "))
-    if e.registre_commerce:
-        details.append(T["rc"].format(numero=e.registre_commerce))
-    if e.nif:
-        details.append(T["nif"].format(numero=e.nif))
-    ident.add_run("\n" + " – ".join(d for d in details if d))
+    ident = ajouter(aligne=DEBUT if L.RTL else None) if not affirmation else None
+    if ident is not None:
+        _identification(ident, e, L)
 
     dest = destinataire(rapport, L)
     if dest:
@@ -173,20 +186,35 @@ def docx(rapport, cabinet, code="fr"):
     ajouter()
     date = L.date_longue(rapport.date_rapport) if rapport.date_rapport else "[date]"
     ajouter(T["fait_a"].format(lieu=rapport.lieu, date=date) if rapport.lieu else T["le"].format(date=date), FIN)
-    sig = ajouter(aligne=FIN)
-    sig.add_run(T["signataire"] + "\n").bold = True
-    sig.add_run(cabinet.nom)
-    if cabinet.numero_agrement:
-        sig.add_run("\n" + T["agrement"].format(numero=cabinet.numero_agrement))
-    if cabinet.numero_inscription:
-        sig.add_run("\n" + T["inscription"].format(numero=cabinet.numero_inscription))
-    if cabinet.adresse:
-        sig.add_run("\n" + cabinet.adresse.replace("\n", ", "))
-    images = ajouter(aligne=FIN)
-    run = images.add_run()
-    _image(run, cabinet.signature, Cm(4))
-    run.add_text("  ")
-    _image(run, cabinet.cachet, Cm(3.5))
+    if affirmation:
+        sig = ajouter(aligne=FIN)
+        sig.add_run(f"Pour {e.raison_sociale}").bold = True
+        for nom in documents.signataires(rapport):
+            ajouter(nom, FIN).paragraph_format.space_before = Pt(36)
+    else:
+        sig = ajouter(aligne=FIN)
+        sig.add_run(T["signataire"] + "\n").bold = True
+        sig.add_run(cabinet.nom)
+        if cabinet.numero_agrement:
+            sig.add_run("\n" + T["agrement"].format(numero=cabinet.numero_agrement))
+        if cabinet.numero_inscription:
+            sig.add_run("\n" + T["inscription"].format(numero=cabinet.numero_inscription))
+        if cabinet.adresse:
+            sig.add_run("\n" + cabinet.adresse.replace("\n", ", "))
+        images = ajouter(aligne=FIN)
+        run = images.add_run()
+        _image(run, cabinet.signature, Cm(4))
+        run.add_text("  ")
+        _image(run, cabinet.cachet, Cm(3.5))
+
+    if rapport.type == "mission":
+        ajouter()
+        accord = ajouter()
+        accord.add_run("Lu et approuvé, bon pour accord").bold = True
+        accord.add_run(f"\nPour {e.raison_sociale}")
+        for nom in documents.signataires(rapport):
+            accord.add_run(f"\n{nom}")
+        ajouter("Date : ............................          Signature et cachet :").paragraph_format.space_before = Pt(12)
 
     if rapport.type == "general":
         titre(T["annexe"], 1)

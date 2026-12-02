@@ -10,6 +10,9 @@ class Rapport(models.Model):
     class Type(models.TextChoices):
         GENERAL = "general", _("Rapport général")
         SPECIAL = "special", _("Rapport spécial sur les conventions réglementées")
+        MISSION = "mission", _("Lettre de mission")
+        AFFIRMATION = "affirmation", _("Lettre d'affirmation de la direction")
+        GOUVERNANCE = "gouvernance", _("Lettre à la gouvernance")
 
     class Opinion(models.TextChoices):
         SANS_RESERVE = "sans_reserve", _("Opinion sans réserve")
@@ -22,7 +25,7 @@ class Rapport(models.Model):
         LIMITATION = "limitation", _("Impossibilité de collecter des éléments probants suffisants")
 
     mission = models.ForeignKey(Mission, on_delete=models.CASCADE, related_name="rapports")
-    type = models.CharField(_("type"), max_length=10, choices=Type.choices)
+    type = models.CharField(_("type"), max_length=15, choices=Type.choices)
     opinion = models.CharField(_("opinion"), max_length=15, choices=Opinion.choices, default=Opinion.SANS_RESERVE)
     nature_modification = models.CharField(_("nature du problème"), max_length=12, choices=Nature.choices, blank=True)
     incidence_diffuse = models.BooleanField(_("incidence diffuse"), default=False,
@@ -39,6 +42,11 @@ class Rapport(models.Model):
     lieu = models.CharField(_("lieu de signature"), max_length=100, blank=True)
     date_rapport = models.DateField(_("date du rapport"), null=True, blank=True,
                                     help_text=_("Date de fin effective des travaux (arrêté, point 1.2.2)."))
+    honoraires = models.DecimalField(_("honoraires annuels hors taxes (DA)"), max_digits=18, decimal_places=2, null=True, blank=True)
+    signataires_entite = models.TextField(
+        _("signataires pour l'entité"), blank=True,
+        help_text=_("Une ligne par signataire, nom et qualité (ex. : M. X, président-directeur général)."),
+    )
     textes = models.JSONField(default=dict, blank=True, help_text=_("Textes retouchés, par section."))
     modifie_le = models.DateTimeField(auto_now=True)
 
@@ -52,6 +60,10 @@ class Rapport(models.Model):
     @property
     def opinion_modifiee(self):
         return self.opinion != self.Opinion.SANS_RESERVE
+
+    @property
+    def est_lettre(self):
+        return self.type in (self.Type.MISSION, self.Type.AFFIRMATION, self.Type.GOUVERNANCE)
 
 
 class QuestionCle(models.Model):

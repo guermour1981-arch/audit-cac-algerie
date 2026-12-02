@@ -72,8 +72,17 @@ def proposer_opinion(significatif, nature, diffus):
     return OP.DEFAVORABLE if diffus else OP.AVEC_RESERVE
 
 
+def montant_retenu(ajustement):
+    """Montant d'un ajustement non corrigé pris dans le cumul : son incidence sur le résultat, ou à défaut
+    son montant (écriture entre comptes de bilan). Les reclassements sont appréciés à part."""
+    if ajustement.nature == ajustement.Nature.RECLASSEMENT:
+        return ZERO
+    return abs(ajustement.incidence_resultat) or ajustement.montant
+
+
 def anomalies_non_corrigees(mission):
-    """Anomalies ouvertes ou dont l'ajustement est seulement proposé, comparées au seuil de signification."""
+    """Anomalies ouvertes ou dont l'ajustement est seulement proposé, et ajustements que l'entité n'a pas
+    comptabilisés, comparés au seuil de signification. Une anomalie reprise par un ajustement n'est comptée qu'une fois."""
     from audit.models import Seuil
     from controles.models import Anomalie
 
@@ -81,13 +90,18 @@ def anomalies_non_corrigees(mission):
         seuil = mission.seuil
     except Seuil.DoesNotExist:
         seuil = None
+    ajustements = [a for a in mission.ajustements.all() if a.non_corrige]
+    reprises = set(mission.ajustements.exclude(anomalie=None).values_list("anomalie_id", flat=True))
     liste = list(mission.anomalies.filter(
         toujours_presente=True, statut__in=[Anomalie.Statut.OUVERTE, Anomalie.Statut.AJUSTEE],
-    ).exclude(famille=Anomalie.Famille.LEGAL))
-    total = sum((abs(a.montant) for a in liste if a.montant is not None
-                 and (seuil is None or abs(a.montant) >= seuil.seuil_insignifiant)), ZERO)
+    ).exclude(famille=Anomalie.Famille.LEGAL).exclude(pk__in=reprises))
+    insignifiant = seuil.seuil_insignifiant if seuil else ZERO
+    total = sum((abs(a.montant) for a in liste if a.montant is not None and abs(a.montant) >= insignifiant), ZERO)
+    total += sum((montant_retenu(a) for a in ajustements if montant_retenu(a) >= insignifiant), ZERO)
     return {
         "liste": liste,
+        "ajustements": ajustements,
+        "nombre": len(liste) + len(ajustements),
         "ouvertes": [a for a in liste if a.statut == Anomalie.Statut.OUVERTE],
         "bloquantes": [a for a in liste if a.statut == Anomalie.Statut.OUVERTE and a.gravite == Anomalie.Gravite.BLOQUANTE],
         "total": total,
@@ -98,6 +112,10 @@ def anomalies_non_corrigees(mission):
 
 def blocages(rapport, cabinet):
     """Raisons qui empêchent l'export. Une liste vide autorise l'export."""
+    if rapport.est_lettre:
+        from . import documents
+
+        return documents.blocages(rapport, cabinet)
     m = rapport.mission
     res = []
     if cabinet is None or not cabinet.nom:
@@ -123,6 +141,10 @@ def blocages(rapport, cabinet):
 
 
 def avertissements(rapport, langue="fr"):
+    if rapport.est_lettre:
+        from . import documents
+
+        return documents.avertissements(rapport)
     m = rapport.mission
     res = []
     if rapport.type == Rapport.Type.SPECIAL and m.entite.forme_juridique in SARL:
@@ -317,6 +339,10 @@ def sections_special(rapport, L=FR):
 
 
 def titre_rapport(rapport, L=FR):
+    if rapport.est_lettre:
+        from . import documents
+
+        return documents.titre(rapport)
     fin = L.date_longue(rapport.mission.exercice_fin)
     if rapport.type == Rapport.Type.GENERAL:
         return L.T["titre_general"], L.T["sous_titre_general"].format(fin=fin)
@@ -337,11 +363,15 @@ def textes_langue(rapport, code):
 
 def sections(rapport, code="fr"):
     """Sections dans l'ordre, avec le texte retouché s'il existe, sinon le texte proposé."""
-    L = get_langue(code)
-    if rapport.type == Rapport.Type.GENERAL:
-        liste = sections_general(rapport, chiffres_cles(rapport.mission), L)
+    if rapport.est_lettre:  # lettres de la mission : français seulement
+        from . import documents
+
+        code = "fr"
+        liste = documents.sections(rapport)
+    elif rapport.type == Rapport.Type.GENERAL:
+        liste = sections_general(rapport, chiffres_cles(rapport.mission), get_langue(code))
     else:
-        liste = sections_special(rapport, L)
+        liste = sections_special(rapport, get_langue(code))
     retouches = textes_langue(rapport, code)
     for s in liste:
         retouche = retouches.get(s.code)

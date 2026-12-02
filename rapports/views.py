@@ -8,24 +8,33 @@ from django.views.decorators.http import require_POST
 
 from dossiers.models import Cabinet, Mission, PieceDossier
 
-from . import export, redaction
+from . import documents, export, redaction
 from .langues import LANGUES, NOMS
-from .forms import ConventionForm, ParagrapheForm, ParametresGeneralForm, ParametresSpecialForm, QuestionCleForm
+from .forms import (ConventionForm, ParagrapheForm, ParametresGeneralForm, ParametresLettreForm, ParametresSpecialForm,
+                    QuestionCleForm)
 from .models import ConventionReglementee, ParagrapheComplementaire, QuestionCle, Rapport
 
-TYPES = {"general": Rapport.Type.GENERAL, "special": Rapport.Type.SPECIAL}
-REFERENCE_DOSSIER = {"general": "RCb", "special": "RCc"}
+TYPES = {t.value: t for t in Rapport.Type}
+# Archivage du PDF : rapports au dossier permanent (RCb, RCc), lettres au dossier du commissaire aux comptes.
+REFERENCE_DOSSIER = {"general": ("PG", "RCb"), "special": ("PG", "RCc"),
+                     **{t.value: ("CAC", ref) for t, ref in documents.REFERENCES.items()}}
+FORMULAIRES = {"general": ParametresGeneralForm, "special": ParametresSpecialForm}
 
 
 def _rapport(mission_pk, type_):
     if type_ not in TYPES:
         raise Http404("Type de rapport inconnu")
     mission = get_object_or_404(Mission.objects.select_related("entite"), pk=mission_pk)
-    rapport, _ = Rapport.objects.get_or_create(
-        mission=mission, type=TYPES[type_],
-        defaults={"destinataire": redaction.destinataire_par_defaut(mission.entite),
-                  "inclure_questions_cles": mission.entite.cotee},
-    )
+    type_ = TYPES[type_]
+    if type_ in (Rapport.Type.GENERAL, Rapport.Type.SPECIAL):
+        defauts = {"destinataire": redaction.destinataire_par_defaut(mission.entite),
+                   "inclure_questions_cles": mission.entite.cotee}
+    else:
+        defauts = {"destinataire": documents.destinataire_par_defaut(type_, mission.entite, Cabinet.objects.first())}
+        if type_ == Rapport.Type.AFFIRMATION:
+            general = Rapport.objects.filter(mission=mission, type=Rapport.Type.GENERAL).first()
+            defauts["date_rapport"] = general.date_rapport if general else None
+    rapport, _ = Rapport.objects.get_or_create(mission=mission, type=type_, defaults=defauts)
     return rapport
 
 
@@ -36,7 +45,9 @@ def _url(rapport, code="fr"):
     return url if code == "fr" else f"{url}?langue={code}"
 
 
-def _langue(request):
+def _langue(request, rapport=None):
+    if rapport is not None and rapport.est_lettre:
+        return "fr"
     code = request.GET.get("langue") or request.POST.get("langue") or "fr"
     return code if code in LANGUES else "fr"
 
@@ -44,13 +55,12 @@ def _langue(request):
 @login_required
 def rapport(request, mission_pk, type_):
     r = _rapport(mission_pk, type_)
-    code = _langue(request)
-    Form = ParametresGeneralForm if r.type == Rapport.Type.GENERAL else ParametresSpecialForm
-    form = Form(request.POST or None, instance=r)
+    code = _langue(request, r)
+    form = FORMULAIRES.get(r.type, ParametresLettreForm)(request.POST or None, instance=r)
     if request.method == "POST":
         if form.is_valid():
             form.save()
-            messages.success(request, "Paramètres du rapport enregistrés.")
+            messages.success(request, "Paramètres enregistrés.")
             return redirect(_url(r, code))
     cabinet = Cabinet.objects.first()
     L = LANGUES[code]
@@ -62,6 +72,7 @@ def rapport(request, mission_pk, type_):
         "blocages": redaction.blocages(r, cabinet),
         "avertissements": redaction.avertissements(r, code),
         "pdf_disponible": bool(export.soffice()),
+        "reference": REFERENCE_DOSSIER[r.type][1],
     }
     if r.type == Rapport.Type.GENERAL:
         nc = redaction.anomalies_non_corrigees(r.mission)
@@ -75,8 +86,10 @@ def rapport(request, mission_pk, type_):
             "question_form": QuestionCleForm(),
             "paragraphe_form": ParagrapheForm(),
         })
-    else:
+    elif r.type == Rapport.Type.SPECIAL:
         contexte.update({"conventions": r.mission.conventions.all(), "convention_form": ConventionForm()})
+    else:
+        contexte["nc"] = redaction.anomalies_non_corrigees(r.mission)
     return render(request, "rapports/rapport.html", contexte)
 
 
@@ -84,7 +97,7 @@ def rapport(request, mission_pk, type_):
 @require_POST
 def textes(request, mission_pk, type_):
     r = _rapport(mission_pk, type_)
-    code = _langue(request)
+    code = _langue(request, r)
     tous = {k: dict(v) for k, v in (r.textes or {}).items() if isinstance(v, dict)}
     retouches = tous.get(code, {})
     if "retablir" in request.POST:
@@ -180,7 +193,7 @@ def supprimer(request, mission_pk, quoi, pk):
 @login_required
 def exporter(request, mission_pk, type_, format_):
     r = _rapport(mission_pk, type_)
-    code = _langue(request)
+    code = _langue(request, r)
     if format_ not in ("docx", "pdf"):
         raise Http404
     cabinet = Cabinet.objects.first()
@@ -190,7 +203,8 @@ def exporter(request, mission_pk, type_, format_):
             messages.error(request, b)
         return redirect(_url(r, code))
     contenu = export.docx(r, cabinet, code)
-    nom = f"{slugify(r.mission.entite.raison_sociale)}-{r.mission.annee}-rapport-{type_}-{code}"
+    genre = "lettre" if r.est_lettre else "rapport"
+    nom = f"{slugify(r.mission.entite.raison_sociale)}-{r.mission.annee}-{genre}-{type_}" + ("" if r.est_lettre else f"-{code}")
     if format_ == "docx":
         reponse = HttpResponse(contenu, content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
         reponse["Content-Disposition"] = f'attachment; filename="{nom}.docx"'
@@ -200,10 +214,12 @@ def exporter(request, mission_pk, type_, format_):
     except export.ConversionImpossible as exc:
         messages.error(request, str(exc))
         return redirect(_url(r, code))
-    # Archivage de la version définitive au dossier (RCb rapport général, RCc autres rapports).
+    # Archivage de la version définitive au dossier (RCb, RCc ; lettres en C04, C14, C17).
+    dossier, reference = REFERENCE_DOSSIER[type_]
+    langue = "" if r.est_lettre else f"{NOMS[code]}, "
     piece = PieceDossier(
-        entite=r.mission.entite, mission=r.mission, dossier="PG", reference=REFERENCE_DOSSIER[type_],
-        titre=f"{r.get_type_display()} – exercice {r.mission.annee} ({NOMS[code]}, PDF)", date_mise_a_jour=r.date_rapport,
+        entite=r.mission.entite, mission=r.mission, dossier=dossier, reference=reference,
+        titre=f"{r.get_type_display()} – exercice {r.mission.annee} ({langue}PDF)", date_mise_a_jour=r.date_rapport,
         ajoute_par=request.user,
     )
     piece.fichier.save(f"{nom}.pdf", ContentFile(contenu_pdf), save=True)
