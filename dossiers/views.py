@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
+from audit.views import _seuil as seuil_de, tableau_feuilles
 from comptabilite.etats import agreger
 from comptabilite.forms import ImportForm
 from comptabilite.liasse import POSTES
@@ -123,6 +124,8 @@ def mission(request, pk):
         "import_form": ImportForm(),
         "piece_form": PieceForm(),
         "pieces": mission.pieces.all(),
+        "seuil": seuil_de(mission),
+        "feuilles": tableau_feuilles(mission),
         "dossiers": [
             (code, titre, [(ref, des, cadre, pieces_par_ref.get(ref, 0)) for ref, des, cadre in entrees])
             for code, (titre, entrees) in DOSSIERS.items() if code in {"AR", "CAC"}

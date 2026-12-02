@@ -13,6 +13,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
+from audit import calculs as calculs_audit
 from comptabilite.etats import agreger, correspondance_liasse
 from comptabilite.liasse import POSTES
 from dossiers.referentiel import section_annuelle_pour_compte
@@ -40,6 +41,7 @@ class Contexte:
     ecritures: list
     liasse: dict
     balance_n1: list
+    seuil: object = None
 
 
 def anomalie(controle, cle, famille, gravite, titre, detail="", compte="", montant=None, reference=""):
@@ -346,6 +348,45 @@ def delais_du_rapport(ctx):
     return ("non applicable" if not res else "rappel"), res
 
 
+# --- Seuil de signification et revue analytique --------------------------------------------
+
+def seuil_fixe(ctx):
+    if not ctx.balance:
+        return "non applicable", []
+    if ctx.seuil is None:
+        return "à faire", [anomalie(
+            "SEUIL", "absent", "analytique", "importante",
+            "Seuil de signification non fixé",
+            "Fixer et justifier le seuil de signification avant la revue analytique et les contrôles de comptes.",
+            reference="NAA 320 ; dossier CNC C11",
+        ) | {"section_dossier": "C11"}]
+    return "fixé", []
+
+
+def revue_analytique(ctx):
+    """Variations N / N-1 supérieures au seuil d'exécution (NAA 520). Nécessite un seuil fixé."""
+    if not ctx.balance or ctx.seuil is None:
+        return "non applicable", []
+    s = ctx.seuil
+    sections, source_n1 = calculs_audit.revue_analytique(ctx.balance, ctx.balance_n1, s.seuil_execution, s.seuil_variation_pct)
+    res = []
+    for section in sections:
+        for l in section.lignes:
+            if not l.significative:
+                continue
+            pct = l.variation_pct
+            pct_txt = f" ({pct:+.1f} %)".replace(".", ",") if pct is not None else ""
+            res.append(anomalie(
+                "VARIATION", l.compte, "analytique",
+                "importante" if abs(l.variation) >= s.seuil_signification else "info",
+                f"Variation significative du compte {l.compte}" + (f" – {l.libelle}" if l.libelle else ""),
+                f"N {fmt(l.n)}, N-1 {fmt(l.n1)} ({source_n1}), variation {fmt(l.variation)}{pct_txt}. "
+                f"Seuil d'exécution {fmt(s.seuil_execution)}. Expliquer la variation et la corroborer par des éléments probants.",
+                compte=l.compte, montant=l.variation, reference="NAA 520 – procédures analytiques",
+            ))
+    return ("rien à signaler" if not res else "à expliquer"), res
+
+
 CONTROLES = [
     ("Balance équilibrée", balance_equilibree),
     ("Balance cohérente compte par compte", balance_coherente_par_compte),
@@ -358,7 +399,18 @@ CONTROLES = [
     ("Analyse du grand livre", analyse_grand_livre),
     ("Capitaux propres et capital", capitaux_propres_et_capital),
     ("Délais du rapport", delais_du_rapport),
+    ("Seuil de signification", seuil_fixe),
+    ("Revue analytique N / N-1", revue_analytique),
 ]
+
+
+def _seuil(mission):
+    from audit.models import Seuil
+
+    try:
+        return mission.seuil
+    except Seuil.DoesNotExist:
+        return None
 
 
 def construire_contexte(mission):
@@ -369,6 +421,7 @@ def construire_contexte(mission):
         ecritures=list(mission.ecritures.all()),
         liasse={v.poste: v for v in mission.liasse.all()},
         balance_n1=balance_n1,
+        seuil=_seuil(mission),
     )
 
 

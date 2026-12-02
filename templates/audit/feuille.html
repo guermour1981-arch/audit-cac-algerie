@@ -1,0 +1,49 @@
+{% extends "base.html" %}{% load audit %}
+{% block titre %}{{ section }} – {{ mission.entite }}{% endblock %}
+{% block contenu %}
+<p class="estompe"><a href="{{ mission.get_absolute_url }}#feuilles">{{ mission }}</a></p>
+<h1>{{ section }} – {{ titre_section }}</h1>
+<p class="sous">Feuille de travail du dossier annuel de révision · statut : <span class="badge {% if feuille.statut == 'terminee' %}conforme{% elif feuille.statut == 'en_cours' %}alerte{% endif %}">{{ feuille.get_statut_display }}</span>{% if feuille.pk %} · modifiée le {{ feuille.modifie_le|date:"d/m/Y H:i" }}{% endif %}</p>
+
+{% if seuil %}<p class="estompe">Seuil de signification {{ seuil.seuil_signification|da }} DA · seuil d'exécution {{ seuil.seuil_execution|da }} DA · anomalies insignifiantes sous {{ seuil.seuil_insignifiant|da }} DA</p>
+{% else %}<ul class="messages"><li class="warning">Seuil de signification non fixé. <a href="{% url 'audit:seuil' mission.pk %}">Fixer le seuil</a></li></ul>{% endif %}
+
+<h2>Comptes de la section</h2>
+{% if revue %}<div class="tableau"><table class="revue">
+<tr><th>Compte</th><th>Libellé</th><th class="num">N</th><th class="num">N-1 ({{ source_n1 }})</th><th class="num">Variation</th><th class="num">%</th></tr>
+{% for l in revue.lignes %}<tr{% if l.significative %} style="background:#fff7e8"{% endif %}>
+<td>{{ l.compte }}</td><td>{{ l.libelle }}</td><td class="num">{{ l.n|solde }}</td><td class="num">{{ l.n1|solde }}</td>
+<td class="num">{{ l.variation|da }}</td><td class="num">{{ l.variation_pct|pct }}{% if l.significative %} <span class="badge alerte">à expliquer</span>{% endif %}</td>
+</tr>{% endfor %}
+</table></div>{% else %}<p class="estompe">Aucun compte de la balance ne relève de cette section.</p>{% endif %}
+
+<h2>Anomalies de la section {% if nb_ouvertes %}<span class="badge bloquante">{{ nb_ouvertes }} ouverte{{ nb_ouvertes|pluralize }}</span>{% endif %}</h2>
+{% if anomalies %}<div class="tableau"><table>
+<tr><th>Gravité</th><th>Anomalie</th><th class="num">Montant</th><th>Statut</th></tr>
+{% for a in anomalies %}<tr{% if not a.toujours_presente %} class="estompe"{% endif %}>
+<td><span class="badge {{ a.gravite }}">{{ a.get_gravite_display }}</span></td>
+<td><a href="{% url 'controles:anomalie' a.pk %}">{{ a.titre }}</a><div class="estompe">{{ a.detail }}</div>{% if a.justification %}<div>Justification : {{ a.justification }}</div>{% endif %}</td>
+<td class="num">{{ a.montant|da }}</td>
+<td><span class="badge {{ a.statut }}">{{ a.get_statut_display }}</span>{% if not a.toujours_presente %}<div>plus relevée</div>{% endif %}</td>
+</tr>{% endfor %}
+</table></div>{% else %}<p class="estompe">Aucune anomalie relevée pour cette section.</p>{% endif %}
+
+{% if pieces %}<h2>Pièces déposées sous {{ section }}</h2><div class="tableau"><table><tr><th>Titre</th><th>Ajoutée le</th><th></th></tr>
+{% for p in pieces %}<tr><td>{{ p.titre }}</td><td>{{ p.ajoute_le|date:"d/m/Y" }}</td><td>{% if p.fichier %}<a href="{{ p.fichier.url }}">Ouvrir</a>{% endif %}</td></tr>{% endfor %}
+</table></div>{% endif %}
+
+<h2>Travaux et conclusion</h2>
+<div class="carte">
+<form method="post">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for champ in form %}
+  <div class="champ">
+    <label for="{{ champ.id_for_label }}">{{ champ.label }}</label>{{ champ }}
+    {% if champ.help_text %}<div class="estompe">{{ champ.help_text }}</div>{% endif %}
+    {% for e in champ.errors %}<div class="erreur">{{ e }}</div>{% endfor %}
+  </div>
+  {% endfor %}
+  <button>Enregistrer</button>
+</form>
+</div>
+{% endblock %}

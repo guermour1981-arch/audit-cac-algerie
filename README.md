@@ -9,7 +9,7 @@ Utilisatrice unique. Interface en français ; l'arabe (RTL) et l'anglais sont pr
 |---|---|---|
 | 1 | Cahier des charges | fait |
 | 2 | Socle et import : cabinet, entités, missions, dossier permanent et annuel (structure CNC), import balance / grand livre Excel ou CSV, lecture de la liasse fiscale PDF, premiers contrôles automatiques | **fait** |
-| 3 | Moteur d'audit : seuil de signification, revue analytique, feuilles de travail | à venir |
+| 3 | Moteur d'audit : seuil de signification, revue analytique, ratios, feuilles de travail | **fait** |
 | 4 | Rapports général et spécial (FR / AR / EN, Word et PDF) | à venir |
 
 ## Ce que fait la version actuelle
@@ -26,6 +26,21 @@ Utilisatrice unique. Interface en français ; l'arabe (RTL) et l'anglais sont pr
   - écritures sans pièce, hors période, passées un vendredi ou un samedi, gros montants en fin d'exercice, montants ronds ;
   - capitaux propres inférieurs au quart du capital (article du Code de commerce à confirmer) ;
   - délais : rapport 15 jours avant l'AG, délai de 45 jours.
+
+## Moteur d'audit (étape 3)
+
+- **Seuil de signification** (NAA 320, dossier C11) : les bases possibles (résultat avant impôt, chiffre d'affaires,
+  total du bilan, capitaux propres, total des charges) sont calculées depuis la balance avec les fourchettes usuelles.
+  La base proposée écarte un résultat déficitaire. On fixe le taux, le seuil d'exécution (50 à 75 %) et le seuil des
+  anomalies manifestement insignifiantes (3 à 5 %) ; la justification est obligatoire et une base corrigée à la main reste tracée.
+- **Revue analytique N / N-1** (NAA 520) : comparaison compte par compte, regroupée par section du dossier annuel
+  (ARB à ARQ), avec la balance de clôture de la mission N-1, ou à défaut les soldes d'ouverture pour le bilan.
+  Une variation est « à expliquer » si elle dépasse le seuil d'exécution et le pourcentage choisi (ou si le compte est
+  nouveau ou soldé). Chaque variation devient une anomalie à justifier, comme les autres contrôles.
+- **Ratios clés** (C12) : marge nette, charges de personnel, autonomie financière, endettement, liquidité générale,
+  délais clients et fournisseurs, rotation des stocks, en N et N-1.
+- **Feuilles de travail** pour chaque section du dossier annuel : comptes et variations, anomalies de la section, pièces
+  déposées, travaux réalisés et conclusion. Une feuille ne peut être terminée sans conclusion ni avec des anomalies ouvertes.
 
 ## Lancer l'application sur un poste (développement)
 
