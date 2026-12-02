@@ -225,3 +225,14 @@ class RapportsTests(TestCase):
 
     def test_mission_affiche_les_liens(self):
         self.assertContains(self.client.get(self.mission.get_absolute_url()), "Rapport spécial (conventions réglementées)")
+
+    def test_sarl_articles_584_et_585(self):
+        self.entite.forme_juridique = "SARL"
+        self.entite.save()
+        self.parametres()
+        texte = self.texte(self.rapport())
+        self.assertIn("article 584 du code de commerce", texte)
+        self.assertIn("aux associés en application de l'article 585 du code de commerce", texte)
+        self.assertIn("arrêtés par le gérant", texte)
+        self.client.post(self.url("special"), {"destinataire": "Aux associés", "lieu": "Alger", "date_rapport": "2026-04-20"})
+        self.assertNotIn("583", self.texte(self.rapport(Rapport.Type.SPECIAL)))

@@ -58,9 +58,12 @@ DESTINATAIRE = {
 ARTICLE_CONVENTIONS = {
     "SPA": "l'article 628 du code de commerce",
     "EPE": "l'article 628 du code de commerce",
-    "SARL": "l'article 583 du code de commerce",
-    "EURL": "l'article 583 du code de commerce",
 }
+# Article du code de commerce sur les conventions des SARL / EURL : non encore identifié
+# (l'article 583 traite de la présidence de l'assemblée, pas des conventions).
+
+# SARL / EURL : obligations de la gérance (article 584) et droit de communication des associés (article 585).
+SARL = ("SARL", "EURL")
 CERTIFICATION_ARRETE = {
     OP.SANS_RESERVE: "une certification sans réserve",
     OP.AVEC_RESERVE: "une certification avec réserve",
@@ -300,13 +303,18 @@ def texte_responsabilites_direction(rapport):
     org = organe(m.entite)
     arrete = f" Les états financiers ont été arrêtés par {org} le {date_longue(m.date_arrete_comptes)}." if m.date_arrete_comptes \
         else f" Les états financiers ont été arrêtés par {org}."
+    gerance = ""
+    if m.entite.forme_juridique in SARL:
+        gerance = ("\n\nConformément à l'article 584 du code de commerce, le gérant établit l'inventaire, les comptes annuels et "
+                   "le rapport de gestion, et les soumet à l'approbation des associés dans un délai de six mois à compter de la "
+                   "clôture de l'exercice, accompagnés du rapport du commissaire aux comptes.")
     return ("La direction est responsable de la préparation et de la présentation sincère des états financiers conformément au "
             "système comptable financier, ainsi que du contrôle interne qu'elle considère comme nécessaire pour permettre la "
             "préparation d'états financiers exempts d'anomalies significatives, que celles-ci résultent de fraudes ou d'erreurs."
             "\n\nLors de la préparation des états financiers, c'est à la direction qu'il incombe d'évaluer la capacité de l'entité "
             "à poursuivre son exploitation, de communiquer, le cas échéant, les questions relatives à la continuité de l'exploitation "
             "et d'appliquer le principe comptable de continuité d'exploitation, sauf si elle a l'intention de liquider l'entité ou "
-            "de cesser son activité, ou si aucune autre solution réaliste ne s'offre à elle." + arrete)
+            "de cesser son activité, ou si aucune autre solution réaliste ne s'offre à elle." + arrete + gerance)
 
 
 def texte_responsabilites_auditeur(rapport):
@@ -353,10 +361,14 @@ def texte_responsabilites_auditeur(rapport):
 
 def texte_verifications(rapport):
     org = organe(rapport.mission.entite)
+    if rapport.mission.entite.forme_juridique in SARL:
+        destinataires = "aux associés en application de l'article 585 du code de commerce"
+    else:
+        destinataires = "aux actionnaires ou associés"
     return ("Nous avons également procédé, conformément aux normes de la profession applicables en Algérie, aux vérifications "
             "spécifiques prévues par la loi.\n\nNous n'avons pas d'observation à formuler sur la sincérité et la concordance avec "
             f"les états financiers des informations données dans le rapport de gestion établi par {org} et dans les documents "
-            "adressés aux actionnaires ou associés sur la situation financière et les états financiers.")
+            f"adressés {destinataires} sur la situation financière et les états financiers.")
 
 
 def texte_irregularites(rapport):

@@ -50,12 +50,12 @@ Depuis la page de la mission, rubrique **Rapports** :
   questions clés, autre point, responsabilités de la direction et de l'auditeur), partie 2 selon l'arrêté sur le contenu
   des rapports (vérifications spécifiques, irrégularités, informations prévues par les textes).
   Libellés d'opinion de la NAA 705 ; la conclusion précise l'équivalent de l'arrêté (certification sans réserve, avec réserve,
-  refus de certifier). Total du bilan et résultat en chiffres et en lettres.
+  refus de certifier). Pour les SARL et EURL, la responsabilité de la gérance renvoie à l'article 584 du code de commerce et
+  la communication des documents aux associés à l'article 585. Total du bilan et résultat en chiffres et en lettres.
 - **Aide au choix de l'opinion** : anomalies non corrigées comparées au seuil de signification, matrice de la NAA 705.
   L'export est refusé si l'opinion est sans réserve alors que des anomalies bloquantes ou supérieures au seuil restent
   ouvertes, si une question clé justifie une réserve (NAA 701 § 12), sans date ou sans identité du cabinet.
-- **Rapport spécial** sur les conventions réglementées (article 628 du code de commerce pour les SPA, 583 pour les SARL et
-  EURL, à confirmer) : conventions de l'exercice, conventions non autorisées, conventions antérieures poursuivies.
+- **Rapport spécial** sur les conventions réglementées (article 628 du code de commerce pour les SPA ; article à identifier pour les SARL et EURL) : conventions de l'exercice, conventions non autorisées, conventions antérieures poursuivies.
 - Chaque section est rédigée automatiquement et **retouchable** à l'écran. Export **Word** (python-docx) et **PDF**
   (LibreOffice) ; le PDF est archivé au dossier sous RCb (rapport général) ou RCc (autres rapports), avec en-tête,
   pied de page, signature et cachet du cabinet.
