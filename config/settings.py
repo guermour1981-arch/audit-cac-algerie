@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "dossiers",
     "comptabilite",
     "controles",
+    "planification",
 ]
 
 try:

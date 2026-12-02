@@ -1,0 +1,47 @@
+{% extends "base.html" %}{% load audit %}
+{% block titre %}Seuil de signification {{ mission.annee }}{% endblock %}
+{% block contenu %}
+<p class="estompe"><a href="{{ mission.get_absolute_url }}">{{ mission }}</a></p>
+<h1>Seuil de signification</h1>
+<p class="sous">NAA 320 · feuille C11 du dossier type CNC · <a href="{% url 'planification:revue_analytique' mission.pk %}">revue analytique</a></p>
+
+{% if seuil %}
+<div class="grille">
+  <div class="carte"><div class="chiffre">{{ seuil.seuil_global|da }}</div><div class="etiquette">Seuil de signification (DA)</div></div>
+  <div class="carte"><div class="chiffre">{{ seuil.seuil_planification|da }}</div><div class="etiquette">Seuil de planification, {{ seuil.taux_planification|decimal1 }} % (DA)</div></div>
+  <div class="carte"><div class="chiffre">{{ seuil.seuil_negligeable|da }}</div><div class="etiquette">Anomalies insignifiantes, {{ seuil.taux_negligeable|decimal1 }} % (DA)</div></div>
+</div>
+<p class="estompe">{{ seuil.get_base_display }} de {{ seuil.montant_base|da }} DA × {{ seuil.taux|decimal2 }} %. Établi {% if seuil.etabli_par %}par {{ seuil.etabli_par }} {% endif %}le {{ seuil.etabli_le|date:"d/m/Y H:i" }}.</p>
+{% if seuil.taux_hors_fourchette %}<ul class="messages"><li class="warning">Taux hors de la fourchette usuelle pour cette base ({{ seuil.definition_base.taux_min|decimal1 }} à {{ seuil.definition_base.taux_max|decimal1 }} %).</li></ul>{% endif %}
+{% if ecart_base is not None %}<ul class="messages"><li class="warning">La balance actuelle donne une base de {{ ecart_base|da }} DA, différente de la base retenue ({{ seuil.montant_base|da }} DA). Réenregistrez le seuil, en laissant le montant vide, pour le mettre à jour.</li></ul>{% endif %}
+{% endif %}
+
+<h2>Bases possibles</h2>
+{% if not a_une_balance %}<p class="estompe">Importez la balance de clôture pour calculer les bases automatiquement.</p>{% endif %}
+<div class="tableau"><table>
+<tr><th>Base</th><th class="num">Montant (DA)</th><th class="num">Fourchette usuelle</th><th class="num">Seuil obtenu (DA)</th><th>Quand l'utiliser</th></tr>
+{% for l in bases %}<tr>
+<td>{{ l.base.libelle }}{% if l.base.code == suggestion.code %} <span class="badge conforme">proposée</span>{% endif %}</td>
+<td class="num">{{ l.montant|da }}</td>
+<td class="num">{{ l.base.taux_min|decimal1 }} à {{ l.base.taux_max|decimal1 }} %</td>
+<td class="num">{% if l.montant is not None %}{{ l.seuil_min|da }} à {{ l.seuil_max|da }}{% else %}—{% endif %}</td>
+<td class="estompe">{{ l.base.usage }}</td>
+</tr>{% endfor %}
+</table></div>
+<p class="estompe">Fourchettes de la pratique professionnelle, non fixées par un texte algérien : le choix relève du jugement de la commissaire aux comptes et doit être justifié. Seuil de planification usuel : {{ fourchette_planification.0|decimal1 }} à {{ fourchette_planification.1|decimal1 }} % du seuil ; anomalies insignifiantes : {{ fourchette_negligeable.0|decimal1 }} à {{ fourchette_negligeable.1|decimal1 }} %.</p>
+
+<h2>{% if seuil %}Modifier le seuil{% else %}Fixer le seuil{% endif %}</h2>
+<div class="carte">
+<form method="post">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for champ in form %}
+  <div class="champ">
+    <label for="{{ champ.id_for_label }}">{{ champ.label }}</label>{{ champ }}
+    {% if champ.help_text %}<div class="estompe">{{ champ.help_text }}</div>{% endif %}
+    {% for e in champ.errors %}<div class="erreur">{{ e }}</div>{% endfor %}
+  </div>
+  {% endfor %}
+  <button>Enregistrer et relancer les contrôles</button>
+</form>
+</div>
+{% endblock %}

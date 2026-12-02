@@ -36,6 +36,14 @@
 </div>
 {% endif %}
 
+<h2>Planification</h2>
+<div class="grille">
+  <div class="carte">{% if seuil %}<div class="chiffre">{{ seuil.seuil_global|da }}</div><div class="etiquette">Seuil de signification (DA) · planification {{ seuil.seuil_planification|da }}</div>{% else %}<div class="chiffre">—</div><div class="etiquette">Seuil de signification non fixé</div>{% endif %}
+    <p><a href="{% url 'planification:seuil' mission.pk %}">{% if seuil %}Voir ou modifier le seuil{% else %}Fixer le seuil{% endif %}</a></p></div>
+  <div class="carte"><div class="chiffre">{{ nb_variations }}</div><div class="etiquette">variations significatives à expliquer</div>
+    <p><a href="{% url 'planification:revue_analytique' mission.pk %}">Revue analytique et ratios</a></p></div>
+</div>
+
 <h2>Liasse fiscale : concordance</h2>
 <div class="tableau"><table>
 <tr><th>Poste</th><th class="num">Liasse</th><th class="num">Balance</th><th class="num">Écart</th><th>Lecture</th><th></th></tr>

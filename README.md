@@ -9,7 +9,7 @@ Utilisatrice unique. Interface en français ; l'arabe (RTL) et l'anglais sont pr
 |---|---|---|
 | 1 | Cahier des charges | fait |
 | 2 | Socle et import : cabinet, entités, missions, dossier permanent et annuel (structure CNC), import balance / grand livre Excel ou CSV, lecture de la liasse fiscale PDF, premiers contrôles automatiques | **fait** |
-| 3 | Moteur d'audit : seuil de signification, revue analytique, feuilles de travail | à venir |
+| 3 | Moteur d'audit : seuil de signification et revue analytique **faits** ; feuilles de travail à venir | en cours |
 | 4 | Rapports général et spécial (FR / AR / EN, Word et PDF) | à venir |
 
 ## Ce que fait la version actuelle
@@ -25,7 +25,18 @@ Utilisatrice unique. Interface en français ; l'arabe (RTL) et l'anglais sont pr
   - concordance balance / liasse fiscale ;
   - écritures sans pièce, hors période, passées un vendredi ou un samedi, gros montants en fin d'exercice, montants ronds ;
   - capitaux propres inférieurs au quart du capital (article du Code de commerce à confirmer) ;
-  - délais : rapport 15 jours avant l'AG, délai de 45 jours.
+  - délais : rapport 15 jours avant l'AG, délai de 45 jours ;
+  - revue analytique : variations N / N-1 significatives à expliquer (NAA 520).
+- **Seuil de signification** (NAA 320, feuille C11) : les cinq bases usuelles (résultat avant impôt, chiffre d'affaires,
+  total du bilan, capitaux propres, total des charges) calculées depuis la balance, avec leur fourchette de taux ; une
+  base est proposée selon l'entité. Le seuil retenu, le seuil de planification et le seuil des anomalies insignifiantes
+  sont enregistrés avec leur justification ; un taux hors fourchette est signalé, et une base qui change après
+  réimport de la balance aussi.
+- **Revue analytique** (NAA 520, feuille C12) : comparatif N / N-1 par rubrique SCF (bilan et compte de résultat),
+  à partir de la balance de la mission N-1 ou, à défaut, des soldes d'ouverture. Une rubrique dont l'écart atteint le
+  seuil de planification et dépasse le pourcentage retenu devient une anomalie « Revue analytique » à expliquer.
+  Ratios clés N et N-1 : marges, délais clients et fournisseurs, rotation des stocks, liquidité, autonomie, endettement.
+  La page s'imprime proprement comme feuille de travail.
 
 ## Lancer l'application sur un poste (développement)
 

@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% load audit %}
+{% block titre %}Revue analytique {{ mission.annee }}{% endblock %}
+{% block contenu %}
+<p class="estompe"><a href="{{ mission.get_absolute_url }}">{{ mission }}</a></p>
+<h1>Revue analytique</h1>
+<p class="sous">NAA 520 · feuille C12 « Ratios clés » du dossier type CNC · source N-1 : {{ source }}</p>
+
+{% if not seuil %}
+<ul class="messages"><li class="warning">Aucun seuil de signification : les variations ne peuvent pas être qualifiées. <a href="{% url 'planification:seuil' mission.pk %}">Fixer le seuil</a></li></ul>
+{% else %}
+<p>Une rubrique est à expliquer si son écart atteint le seuil de planification ({{ seuil.seuil_planification|da }} DA) et si sa variation dépasse {{ seuil.variation_significative|decimal1 }} %. <a href="{% url 'planification:seuil' mission.pk %}">Modifier le seuil</a>.
+{% if nb_a_expliquer %}<span class="badge importante">{{ nb_a_expliquer }} variation{{ nb_a_expliquer|pluralize }} à expliquer</span>{% endif %}</p>
+{% endif %}
+
+{% if bilan or resultat %}
+{% include "planification/_comparatif.html" with titre="Bilan" lignes=bilan %}
+{% include "planification/_comparatif.html" with titre="Compte de résultat" lignes=resultat %}
+{% else %}
+<p class="estompe">Importez la balance de clôture pour établir la revue analytique.</p>
+{% endif %}
+
+{% if ratios %}
+<h2>Ratios clés</h2>
+<div class="tableau"><table>
+<tr><th>Ratio</th><th>Formule</th><th class="num">N</th><th class="num">N-1</th></tr>
+{% for r in ratios %}<tr><td>{{ r.libelle }}</td><td class="estompe">{{ r.formule }}</td>
+<td class="num">{% if r.unite == "" %}{{ r.n|decimal2 }}{% else %}{{ r.n|decimal1 }}{% if r.n is not None %} {{ r.unite }}{% endif %}{% endif %}</td>
+<td class="num">{% if r.unite == "" %}{{ r.n1|decimal2 }}{% else %}{{ r.n1|decimal1 }}{% if r.n1 is not None %} {{ r.unite }}{% endif %}{% endif %}</td></tr>{% endfor %}
+</table></div>
+<p class="estompe">Ratios calculés sur la balance (montants hors taxes, année de 360 jours). Ils orientent les travaux et ne remplacent pas l'analyse des états financiers.</p>
+{% endif %}
+{% endblock %}
