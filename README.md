@@ -10,7 +10,7 @@ Utilisatrice unique. Interface en français ; l'arabe (RTL) et l'anglais sont pr
 | 1 | Cahier des charges | fait |
 | 2 | Socle et import : cabinet, entités, missions, dossier permanent et annuel (structure CNC), import balance / grand livre Excel ou CSV, lecture de la liasse fiscale PDF, premiers contrôles automatiques | **fait** |
 | 3 | Moteur d'audit : seuil de signification, revue analytique, ratios, feuilles de travail | **fait** |
-| 4 | Rapports général et spécial (FR / AR / EN, Word et PDF) | à venir |
+| 4 | Rapports général et spécial en français, Word et PDF | **fait** (arabe et anglais à venir) |
 
 ## Ce que fait la version actuelle
 
@@ -41,6 +41,27 @@ Utilisatrice unique. Interface en français ; l'arabe (RTL) et l'anglais sont pr
   délais clients et fournisseurs, rotation des stocks, en N et N-1.
 - **Feuilles de travail** pour chaque section du dossier annuel : comptes et variations, anomalies de la section, pièces
   déposées, travaux réalisés et conclusion. Une feuille ne peut être terminée sans conclusion ni avec des anomalies ouvertes.
+
+## Rapports (étape 4)
+
+Depuis la page de la mission, rubrique **Rapports** :
+
+- **Rapport général** : partie 1 selon les NAA 700, 701, 705 et 706 (opinion, fondement, paragraphe d'observations,
+  questions clés, autre point, responsabilités de la direction et de l'auditeur), partie 2 selon l'arrêté sur le contenu
+  des rapports (vérifications spécifiques, irrégularités, informations prévues par les textes).
+  Libellés d'opinion de la NAA 705 ; la conclusion précise l'équivalent de l'arrêté (certification sans réserve, avec réserve,
+  refus de certifier). Total du bilan et résultat en chiffres et en lettres.
+- **Aide au choix de l'opinion** : anomalies non corrigées comparées au seuil de signification, matrice de la NAA 705.
+  L'export est refusé si l'opinion est sans réserve alors que des anomalies bloquantes ou supérieures au seuil restent
+  ouvertes, si une question clé justifie une réserve (NAA 701 § 12), sans date ou sans identité du cabinet.
+- **Rapport spécial** sur les conventions réglementées (article 628 du code de commerce pour les SPA, 583 pour les SARL et
+  EURL, à confirmer) : conventions de l'exercice, conventions non autorisées, conventions antérieures poursuivies.
+- Chaque section est rédigée automatiquement et **retouchable** à l'écran. Export **Word** (python-docx) et **PDF**
+  (LibreOffice) ; le PDF est archivé au dossier sous RCb (rapport général) ou RCc (autres rapports), avec en-tête,
+  pied de page, signature et cachet du cabinet.
+
+À confronter au texte de la NAA 700 (non fourni) : paragraphes « Responsabilités de la direction » et « Responsabilités de
+l'auditeur », rédigés selon la formulation usuelle des normes internationales dont les NAA sont la transposition.
 
 ## Lancer l'application sur un poste (développement)
 
@@ -91,6 +112,6 @@ Les tests utilisent des fichiers d'exemple fictifs générés à la volée (`com
 
 ## Limites connues
 
-- Les traductions arabe et anglaise de l'interface ne sont pas encore compilées.
+- Les traductions arabe et anglaise de l'interface ne sont pas encore compilées, et les rapports ne sont rédigés qu'en français.
 - Pas encore de double authentification.
 - Les références au Code de commerce marquées « à confirmer » doivent être vérifiées sur le texte en vigueur.

@@ -69,6 +69,12 @@
 </tr>{% endfor %}
 </table></div>
 
+<h2 id="rapports">Rapports</h2>
+<div class="barre">
+  <a class="bouton" href="{% url 'rapports:rapport' mission.pk 'general' %}">Rapport général</a>
+  <a class="bouton secondaire" href="{% url 'rapports:rapport' mission.pk 'special' %}">Rapport spécial (conventions réglementées)</a>
+</div>
+
 <h2 id="anomalies">Anomalies</h2>
 <div class="barre">
   <form method="post" action="{% url 'controles:relancer' mission.pk %}">{% csrf_token %}<button class="secondaire">Relancer les contrôles</button></form>
