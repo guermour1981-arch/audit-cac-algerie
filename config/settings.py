@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "comptabilite",
     "controles",
     "audit",
+    "rapports",
 ]
 
 try:

@@ -1,0 +1,107 @@
+{% extends "base.html" %}{% load audit %}
+{% block titre %}{{ rapport.get_type_display }} – {{ mission.entite }}{% endblock %}
+{% block contenu %}
+<p class="estompe"><a href="{{ mission.get_absolute_url }}#rapports">{{ mission }}</a></p>
+<h1>{{ rapport.get_type_display }}</h1>
+<p class="sous">{% if rapport.type == "general" %}NAA 700, 701, 705 et 706 · partie 2 selon l'arrêté sur le contenu des rapports{% elif rapport.type == "special" %}Conventions entre l'entité et ses dirigeants, administrateurs ou associés{% elif rapport.type == "mission" %}NAA 210 · articles 7 et 8 du code de déontologie · à faire contresigner par l'entité{% elif rapport.type == "affirmation" %}NAA 580 · à signer par la direction, sur son papier à en-tête{% else %}Points importants relevés, avant l'émission des rapports (NAA 701, 705 et 706){% endif %} · dossier {{ reference }}</p>
+
+{% if blocages %}<div class="carte" style="border-color:#f3b8b3">
+  <strong>Export impossible pour l'instant</strong>
+  <ul>{% for b in blocages %}<li>{{ b }}{% if "cabinet" in b %} <a href="{% url 'dossiers:cabinet' %}">Renseigner le cabinet</a>{% endif %}</li>{% endfor %}</ul>
+</div>{% endif %}
+{% if avertissements %}<ul class="messages">{% for a in avertissements %}<li class="warning">{{ a }}</li>{% endfor %}</ul>{% endif %}
+
+{% if not rapport.est_lettre %}<div class="barre">
+  <span class="estompe">Langue du rapport :</span>
+  {% for code, nom in langues %}<a class="bouton{% if code != langue %} secondaire{% endif %}" href="?langue={{ code }}#textes">{{ nom }}</a>{% endfor %}
+</div>{% endif %}
+<div class="barre">
+  <a class="bouton{% if blocages %} secondaire{% endif %}" href="{% url 'rapports:exporter' mission.pk rapport.type 'docx' %}?langue={{ langue }}">Télécharger en Word</a>
+  {% if pdf_disponible %}<a class="bouton{% if blocages %} secondaire{% endif %}" href="{% url 'rapports:exporter' mission.pk rapport.type 'pdf' %}?langue={{ langue }}">Télécharger en PDF (et archiver en {{ reference }})</a>
+  {% else %}<span class="estompe">PDF indisponible : LibreOffice n'est pas installé sur ce poste.</span>{% endif %}
+</div>
+
+{% if rapport.type == "general" %}
+<h2>Aide au choix de l'opinion (NAA 705)</h2>
+<div class="grille">
+  <div class="carte"><div class="chiffre">{{ nc.nombre }}</div><div class="etiquette">anomalies non corrigées (<a href="{% url 'audit:ajustements' mission.pk %}">synthèse des ajustements</a>)</div></div>
+  <div class="carte"><div class="chiffre">{{ nc.total|da }}</div><div class="etiquette">cumul au-dessus du seuil insignifiant (DA)</div></div>
+  <div class="carte"><div class="chiffre">{% if nc.seuil %}{{ nc.seuil.seuil_signification|da }}{% else %}—{% endif %}</div><div class="etiquette">seuil de signification (DA){% if not nc.seuil %} · <a href="{% url 'audit:seuil' mission.pk %}">fixer</a>{% endif %}</div></div>
+  <div class="carte"><div class="chiffre" style="font-size:17px">{{ proposition }}</div><div class="etiquette">opinion suggérée</div></div>
+</div>
+<p class="estompe">Incidence significative mais non diffuse : réserve. Anomalies significatives et diffuses : opinion défavorable. Limitation significative et diffuse : impossibilité d'exprimer une opinion. La décision vous appartient.</p>
+{% endif %}
+
+<h2>Paramètres</h2>
+<div class="carte">
+<form method="post">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for champ in form %}
+  <div class="champ">
+    {% if champ.field.widget.input_type == "checkbox" %}<label>{{ champ }} {{ champ.label }}</label>
+    {% else %}<label for="{{ champ.id_for_label }}">{{ champ.label }}</label>{{ champ }}{% endif %}
+    {% if champ.help_text %}<div class="estompe">{{ champ.help_text }}</div>{% endif %}
+    {% for e in champ.errors %}<div class="erreur">{{ e }}</div>{% endfor %}
+  </div>
+  {% endfor %}
+  <button>Enregistrer les paramètres</button>
+</form>
+</div>
+
+{% if rapport.type == "general" %}
+<h2 id="questions">Questions clés de l'audit (NAA 701)</h2>
+{% for q in rapport.questions_cles.all %}<div class="carte"><strong>{{ q.titre }}</strong>{% if q.renvoi_note %} <span class="estompe">note {{ q.renvoi_note }}</span>{% endif %}
+  <p>{{ q.raison }}</p><p class="estompe">{{ q.reponse }}</p>
+  <form method="post" action="{% url 'rapports:supprimer' mission.pk 'question' q.pk %}">{% csrf_token %}<button class="secondaire">Supprimer</button></form></div>
+{% empty %}<p class="estompe">Aucune question clé.{% if not rapport.inclure_questions_cles and not mission.entite.cotee %} La section n'apparaît que si vous cochez « inclure les questions clés ».{% endif %}</p>{% endfor %}
+<details class="carte"><summary>Ajouter une question clé</summary>
+<form method="post" action="{% url 'rapports:question_ajouter' mission.pk %}">{% csrf_token %}
+  {% for champ in question_form %}<div class="champ">{% if champ.field.widget.input_type == "checkbox" %}<label>{{ champ }} {{ champ.label }}</label>{% else %}<label>{{ champ.label }}</label>{{ champ }}{% endif %}{% if champ.help_text %}<div class="estompe">{{ champ.help_text }}</div>{% endif %}</div>{% endfor %}
+  <button>Ajouter</button>
+</form></details>
+
+<h2 id="paragraphes">Observations et autres points (NAA 706)</h2>
+{% for p in rapport.paragraphes.all %}<div class="carte"><span class="badge">{{ p.get_type_display }}</span> <strong>{{ p.titre }}</strong>
+  <p>{{ p.texte }}</p>
+  <form method="post" action="{% url 'rapports:supprimer' mission.pk 'paragraphe' p.pk %}">{% csrf_token %}<button class="secondaire">Supprimer</button></form></div>
+{% empty %}<p class="estompe">Aucun paragraphe d'observations ni autre point.</p>{% endfor %}
+<details class="carte"><summary>Ajouter un paragraphe</summary>
+<form method="post" action="{% url 'rapports:paragraphe_ajouter' mission.pk %}">{% csrf_token %}
+  {% for champ in paragraphe_form %}<div class="champ"><label>{{ champ.label }}</label>{{ champ }}{% if champ.help_text %}<div class="estompe">{{ champ.help_text }}</div>{% endif %}</div>{% endfor %}
+  <button>Ajouter</button>
+</form></details>
+{% elif rapport.type == "special" %}
+<h2 id="conventions">Conventions</h2>
+{% if conventions %}<div class="tableau"><table>
+<tr><th>Personne intéressée</th><th>Objet</th><th class="num">Montant (DA)</th><th>Exercice</th><th>Autorisée</th><th></th></tr>
+{% for c in conventions %}<tr><td>{{ c.personne_interessee }}<div class="estompe">{{ c.qualite }}</div></td><td>{{ c.objet }}</td><td class="num">{{ c.montant|da }}</td>
+<td>{% if c.conclue_exercice %}conclue dans l'exercice{% else %}antérieure, poursuivie{% endif %}</td>
+<td>{% if c.autorisee %}<span class="badge conforme">oui</span>{% else %}<span class="badge bloquante">non</span>{% endif %}</td>
+<td><form method="post" action="{% url 'rapports:supprimer' mission.pk 'convention' c.pk %}">{% csrf_token %}<button class="secondaire">Supprimer</button></form></td></tr>{% endfor %}
+</table></div>{% else %}<p class="estompe">Aucune convention : le rapport indiquera qu'il ne vous a été donné avis d'aucune convention.</p>{% endif %}
+<details class="carte"><summary>Ajouter une convention</summary>
+<form method="post" action="{% url 'rapports:convention_ajouter' mission.pk %}">{% csrf_token %}
+  {% for champ in convention_form %}<div class="champ">{% if champ.field.widget.input_type == "checkbox" %}<label>{{ champ }} {{ champ.label }}</label>{% else %}<label>{{ champ.label }}</label>{{ champ }}{% endif %}{% if champ.help_text %}<div class="estompe">{{ champ.help_text }}</div>{% endif %}</div>{% endfor %}
+  <button>Ajouter</button>
+</form></details>
+{% elif rapport.type != "mission" %}
+<h2>Anomalies non corrigées</h2>
+<div class="carte">{{ nc.ajustements|length }} ajustement(s) non comptabilisé(s) et {{ nc.liste|length }} autre(s) anomalie(s) non corrigée(s), cumul {{ nc.total|da }} DA{% if nc.seuil %} pour un seuil de signification de {{ nc.seuil.seuil_signification|da }} DA{% endif %}. Elles sont reprises dans la lettre. <a href="{% url 'audit:ajustements' mission.pk %}">Ouvrir la synthèse des ajustements</a></div>
+{% endif %}
+
+<h2 id="textes">Texte {% if rapport.est_lettre %}de la lettre{% else %}du rapport{% endif %}{% if langue != "fr" %} – {% for code, nom in langues %}{% if code == langue %}{{ nom }}{% endif %}{% endfor %}{% endif %}</h2>
+<p class="estompe">Le texte est rédigé à partir des paramètres ci-dessus. Vous pouvez retoucher chaque section ; une section retouchée ne suit plus les changements de paramètres tant que vous ne rétablissez pas le texte proposé.</p>
+<form method="post" action="{% url 'rapports:textes' mission.pk rapport.type %}"{% if rtl %} dir="rtl" lang="ar"{% endif %}>{% csrf_token %}
+<input type="hidden" name="langue" value="{{ langue }}">
+{% if langue == "fr" %}{% if destinataire %}<p><strong>{{ destinataire }}</strong></p>{% endif %}
+{% else %}<div class="champ"><label for="texte_destinataire">Destinataire</label><input id="texte_destinataire" name="texte_destinataire" value="{{ destinataire }}" style="width:100%"></div>{% endif %}
+{% for s in sections %}
+  {% if s.niveau == 1 %}<h3 style="margin-top:24px">{{ s.titre }}</h3>
+  {% else %}<div class="carte">
+    <label for="texte_{{ s.code }}"><strong>{{ s.titre }}</strong>{% if s.retouche %} <span class="badge alerte">retouché</span> <button class="secondaire" name="retablir" value="{{ s.code }}" style="padding:2px 8px;font-size:12px">rétablir le texte proposé</button>{% endif %}</label>
+    <textarea id="texte_{{ s.code }}" name="texte_{{ s.code }}" rows="{% if s.texte|length > 1200 %}16{% elif s.texte|length > 500 %}9{% else %}5{% endif %}" style="width:100%{% if rtl %};font-size:16px;line-height:1.7{% endif %}">{{ s.texte }}</textarea>
+  </div>{% endif %}
+{% endfor %}
+<div class="barre"><button>Enregistrer les textes</button> <button class="secondaire" name="retablir" value="">Tout rétablir</button></div>
+</form>
+{% endblock %}

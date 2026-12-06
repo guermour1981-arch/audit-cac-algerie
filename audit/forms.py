@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django import forms
 
-from .models import FeuilleTravail, Seuil
+from .models import Ajustement, FeuilleTravail, Seuil
 
 
 class SeuilForm(forms.ModelForm):
@@ -66,3 +66,28 @@ class FeuilleForm(forms.ModelForm):
                     "justifiez-les ou proposez un ajustement avant de terminer.",
                 )
         return donnees
+
+
+class AjustementForm(forms.ModelForm):
+    class Meta:
+        model = Ajustement
+        fields = ["libelle", "nature", "compte_debit", "compte_credit", "montant", "section_dossier", "anomalie", "statut", "commentaire"]
+        widgets = {"commentaire": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, mission=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if mission is not None:
+            self.fields["anomalie"].queryset = mission.anomalies.filter(toujours_presente=True)
+        self.fields["anomalie"].required = False
+
+    def clean_montant(self):
+        montant = self.cleaned_data["montant"]
+        if montant <= 0:
+            raise forms.ValidationError("Le montant doit être positif : le sens est donné par les comptes débité et crédité.")
+        return montant
+
+    def clean(self):
+        d = super().clean()
+        if d.get("compte_debit") and d.get("compte_debit") == d.get("compte_credit"):
+            self.add_error("compte_credit", "Les comptes débité et crédité doivent être différents.")
+        return d
